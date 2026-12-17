@@ -199,6 +199,9 @@ Exploring:
 - [ ] **PRO DJ LINK (Pioneer DJ / AlphaTheta).** Take BPM and beat position straight from CDJs and compatible gear over the
       network, with no audio analysis needed. To settle first: there is no public spec, so it depends on community research
       into the protocol and needs testing on real players.
+- [ ] **Phone companion app.** Run the show from your phone over the local network: trigger clips and looks, change effects,
+      tap tempo, switch Auto VJ, and hit flash or blackout from anywhere in the room. Phones pair with the Mac first, so
+      nobody else on the Wi-Fi can take over.
 
 Ideas and bug reports are welcome in [Issues](https://github.com/ItsLimitlezz/PulseDeck/issues).
 
