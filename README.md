@@ -20,6 +20,11 @@ Requires **macOS 14.2+ on Apple Silicon**; building needs Xcode 16 or newer.
 > ⚠️ **Flashing lights.** PulseDeck can produce strobes and fast flashes that may trigger seizures in people with
 > photosensitive epilepsy. A limiter caps flashes at 3 per second by default; see *Safety* below before raising it.
 
+## Download
+
+Get the DMG from the [latest release](https://github.com/ItsLimitlezz/PulseDeck/releases/latest), drag PulseDeck onto
+Applications and open it. It is signed and notarized by Apple. Needs an Apple Silicon Mac (M1 or newer) with macOS 14.2 or newer.
+
 ---
 
 ## Build & run

@@ -46,7 +46,29 @@ codesign --force --sign "$IDENTITY" --identifier "$BUNDLE_ID" \
   --options runtime --timestamp "$APP"
 codesign --verify --strict --deep --verbose=1 "$APP"
 
-cp "scripts/dist-readme.txt" "$STAGE/Read Me First.txt"
+notarize() {   # submits one file and stops the script (with Apple's log) unless it is accepted
+  local out id
+  out="$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait 2>&1)" || { echo "$out" >&2; exit 1; }
+  if ! grep -q 'status: Accepted' <<<"$out"; then
+    echo "$out" >&2
+    id="$(awk '/ id: / {print $2; exit}' <<<"$out")"
+    [ -n "$id" ] && xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" >&2
+    exit 1
+  fi
+}
+
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  # The app gets its own ticket, so it opens without internet after being copied out of the DMG.
+  echo "▸ notarizing the app (profile: $NOTARY_PROFILE) — usually a few minutes"
+  ditto -c -k --keepParent "$APP" "$DIST/app.zip"
+  notarize "$DIST/app.zip"
+  rm "$DIST/app.zip"
+  xcrun stapler staple "$APP"
+  spctl -a -t exec -vv "$APP"
+  sed '/^  If macOS says it/,/^    3\. /d' scripts/dist-readme.txt | cat -s > "$STAGE/Read Me First.txt"
+else
+  cp scripts/dist-readme.txt "$STAGE/Read Me First.txt"
+fi
 ln -s /Applications "$STAGE/Applications"
 
 echo "▸ hdiutil → $DMG"
@@ -64,10 +86,10 @@ codesign --force --sign "$IDENTITY" --timestamp "$DMG"
 rm -rf "$STAGE"
 
 if [ -n "${NOTARY_PROFILE:-}" ]; then
-  echo "▸ notarizing (profile: $NOTARY_PROFILE) — usually a few minutes"
-  xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+  echo "▸ notarizing the DMG"
+  notarize "$DMG"
   xcrun stapler staple "$DMG"
-  spctl -a -t open --context context:primary-signature -vv "$DMG" || true
+  spctl -a -t open --context context:primary-signature -vv "$DMG"
 else
   echo "  (not notarized: the recipient opens it once via System Settings → Privacy & Security → Open Anyway)"
 fi
