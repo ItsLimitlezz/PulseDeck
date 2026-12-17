@@ -191,6 +191,8 @@ Planned, in no fixed order and with no dates:
 - [ ] **Microphone mode.** Follow the music in the room when there is no cable or app to listen to. The *Input device* source
       already accepts any Mac input, the built-in mic included, but it isn't tuned for one. This adds a clear *Microphone*
       option, input gain, and beat tracking that copes with room echo and crowd noise.
+- [ ] **Better screen mapping.** Build on the Stage editor: test patterns that show which screen is which, screens matched by
+      real-world size and the gaps between them, and saved layouts for each venue.
 
 Exploring:
 
@@ -199,6 +201,8 @@ Exploring:
 - [ ] **PRO DJ LINK (Pioneer DJ / AlphaTheta).** Take BPM and beat position straight from CDJs and compatible gear over the
       network, with no audio analysis needed. To settle first: there is no public spec, so it depends on community research
       into the protocol and needs testing on real players.
+- [ ] **Projection mapping.** Fit visuals onto real objects and surfaces: pull each corner into place, bend the image over
+      curves, mask shapes, put different clips on different surfaces, and blend overlapping projectors into one picture.
 - [ ] **Phone companion app.** Run the show from your phone over the local network: trigger clips and looks, change effects,
       tap tempo, switch Auto VJ, and hit flash or blackout from anywhere in the room. Phones pair with the Mac first, so
       nobody else on the Wi-Fi can take over.
