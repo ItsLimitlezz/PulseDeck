@@ -183,6 +183,25 @@ Shows are JSON files (`.pulsedeck`) with media stored as bookmarks, so moved fil
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the internals.
 
+## Roadmap
+
+Planned, in no fixed order and with no dates:
+
+- [ ] **Nicer installer.** A designed DMG window: LIMITLEZZ background, large icons and a clear drag-to-Applications layout.
+- [ ] **Microphone mode.** Follow the music in the room when there is no cable or app to listen to. The *Input device* source
+      already accepts any Mac input, the built-in mic included, but it isn't tuned for one. This adds a clear *Microphone*
+      option, input gain, and beat tracking that copes with room echo and crowd noise.
+
+Exploring:
+
+- [ ] **Ableton Link.** Share tempo and beat with Ableton Live and the many other apps that support Link on the same network,
+      so everything runs at one BPM. To settle first: Link is GPL or commercially licensed, and PulseDeck is MIT.
+- [ ] **PRO DJ LINK (Pioneer DJ / AlphaTheta).** Take BPM and beat position straight from CDJs and compatible gear over the
+      network, with no audio analysis needed. To settle first: there is no public spec, so it depends on community research
+      into the protocol and needs testing on real players.
+
+Ideas and bug reports are welcome in [Issues](https://github.com/ItsLimitlezz/PulseDeck/issues).
+
 ## License
 
 The code is [MIT](LICENSE). The LIMITLEZZ name, wordmark and ZZ mark (including the app icon) are LIMITLEZZ brand assets and
