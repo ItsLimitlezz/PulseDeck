@@ -1,0 +1,16 @@
+# Build output
+.build*/
+.swiftpm/
+build/
+*.dmg
+xcuserdata/
+.DS_Store
+
+# Local shows (they hold paths and bookmarks to your own media)
+*.pulsedeck
+
+# Credentials never belong here
+.env*
+*.p12
+*.p8
+*.mobileprovision

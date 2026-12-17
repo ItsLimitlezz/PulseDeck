@@ -1,0 +1,357 @@
+import SwiftUI
+import PulseCore
+
+struct TopBar: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            AudioSourceBlock(model: model)
+                .frame(width: 290)
+            divider
+            MeterView<TempoReadoutNSView>(frames: model.audio.frames) { [range = (model.show.audio.bpmMin, model.show.audio.bpmMax)] v in
+                if v.bpmRange != range { v.bpmRange = range }
+            }
+            .frame(width: 168, height: 80)
+            MeterView<BeatLightsNSView>(frames: model.audio.frames)
+                .frame(width: 168, height: 70)
+            divider
+            TempoControls(model: model)
+                .fixedSize(horizontal: true, vertical: false)
+            divider
+            AutoVJBlock(model: model)
+                .frame(width: 104)
+            divider
+            SpectrumMeter(frames: model.audio.frames)
+                .frame(minWidth: 110, maxWidth: .infinity)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(height: 108)
+        .background(
+            LinearGradient(colors: [Theme.panelRaised, Theme.panel], startPoint: .top, endPoint: .bottom)
+        )
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.stroke).frame(height: 1) }
+    }
+
+    private var divider: some View {
+        Rectangle().fill(Theme.stroke).frame(width: 1).padding(.vertical, 4)
+    }
+}
+
+// MARK: - Audio source
+
+private struct AudioSourceBlock: View {
+    let model: AppModel
+
+    var body: some View {
+        let audio = model.show.audio
+        let running = model.isAudioRunning
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                DarkMenu(title: audio.source.displayName, systemImage: icon(audio.source), width: 168) {
+                    ForEach(AudioSourceKind.allCases) { k in
+                        Button { model.show.audio.source = k; if k == .inputDevice { model.refreshInputDevices() } } label: {
+                            Label(k.displayName, systemImage: icon(k))
+                        }
+                    }
+                }
+                Button {
+                    running ? model.stopAudio() : model.startAudio()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: running ? "stop.fill" : "play.fill")
+                        Text(running ? "STOP" : "START")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ChipButtonStyle(color: running ? Theme.red : Theme.green, isOn: !running, height: 26, fill: true))
+                .help(running ? "Stop audio analysis" : "Start audio analysis")
+            }
+            sourceDetail(audio)
+                .frame(height: 24)
+            StatusLine(meter: model.meter)
+        }
+    }
+
+    @ViewBuilder private func sourceDetail(_ audio: AudioSettings) -> some View {
+        switch audio.source {
+        case .processTap, .screenCapture:
+            PillPicker(options: TapTarget.allCases.map { ($0, $0 == .spotify ? "Spotify only" : "All system") },
+                       selection: model.binding(\.audio.tapTarget), color: Theme.green)
+        case .inputDevice:
+            HStack(spacing: 6) {
+                let name = model.inputDevices.first { $0.id == audio.inputDeviceUID }?.name
+                    ?? (audio.inputDeviceUID == nil ? "Default input" : "Unavailable device")
+                DarkMenu(title: name, systemImage: "mic.fill", width: 254) {
+                    Button("Default input") { model.show.audio.inputDeviceUID = nil }
+                    Divider()
+                    ForEach(model.inputDevices) { d in
+                        Button("\(d.name)  (\(d.inputChannels) ch)") { model.show.audio.inputDeviceUID = d.id }
+                    }
+                }
+                Button { model.refreshInputDevices() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(ChipButtonStyle(height: 24))
+                    .help("Refresh input devices")
+            }
+        case .file:
+            HStack(spacing: 6) {
+                Button { model.chooseAudioFile() } label: { Label("Choose…", systemImage: "folder") }
+                    .buttonStyle(ChipButtonStyle(height: 24))
+                Text(audio.file?.fileName ?? "No file chosen")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(audio.file == nil ? Theme.textFaint : Theme.text)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+        case .testBeat:
+            HStack(spacing: 6) {
+                Text("Test BPM").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textDim)
+                TextField("BPM", value: model.binding(\.audio.testBPM), format: .number.precision(.fractionLength(0...1)))
+                    .darkField()
+                    .frame(width: 64)
+                Stepper("", value: model.binding(\.audio.testBPM), in: 40...300, step: 1).labelsHidden()
+            }
+        }
+    }
+
+    private func icon(_ k: AudioSourceKind) -> String {
+        switch k {
+        case .processTap: "app.badge"
+        case .screenCapture: "rectangle.dashed.badge.record"
+        case .inputDevice: "mic.fill"
+        case .file: "doc.richtext"
+        case .testBeat: "metronome.fill"
+        }
+    }
+}
+
+private struct StatusLine: View {
+    let meter: MeterModel
+
+    var body: some View {
+        let st = meter.status
+        HStack(spacing: 6) {
+            Circle().fill(color(st.state)).frame(width: 7, height: 7)
+                .shadow(color: color(st.state), radius: 3)
+            Text(label(st))
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(Theme.textDim)
+                .lineLimit(1)
+            if st.state == .running && !meter.hasSignal {
+                Text("NO SIGNAL").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.amber)
+            }
+        }
+    }
+
+    private func label(_ st: AudioStatus) -> String {
+        let src = st.sourceName.isEmpty ? "" : " · \(st.sourceName)"
+        switch st.state {
+        case .stopped: return "Stopped" + src
+        case .starting: return "Starting" + src
+        case .running:
+            let sr = st.sampleRate > 0 ? String(format: " · %.0f kHz", st.sampleRate / 1000) : ""
+            return "Running" + src + sr
+        case .failed: return "Failed" + src
+        }
+    }
+
+    private func color(_ s: AudioStatus.State) -> Color {
+        switch s {
+        case .stopped: Theme.textFaint
+        case .starting: Theme.amber
+        case .running: Theme.green
+        case .failed: Theme.red
+        }
+    }
+}
+
+// MARK: - Tempo controls
+
+private struct TempoControls: View {
+    let model: AppModel
+    @State private var customRange = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5) {
+                Button { model.tapTempo() } label: { KeyCapLabel(title: "TAP", key: "T") }
+                    .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, minWidth: 54, height: 30, fontSize: 13))
+                    .help("Tap tempo (T) — each tap also sets the downbeat")
+                Button("×2") { model.doubleTempo() }.buttonStyle(ChipButtonStyle(minWidth: 34, height: 30)).help("Double tempo")
+                Button("×½") { model.halveTempo() }.buttonStyle(ChipButtonStyle(minWidth: 34, height: 30)).help("Halve tempo")
+                Button { model.nudge(beats: -0.02) } label: { Image(systemName: "backward.fill") }
+                    .buttonStyle(ChipButtonStyle(minWidth: 30, height: 30)).help("Nudge phase earlier")
+                Button { model.nudge(beats: 0.02) } label: { Image(systemName: "forward.fill") }
+                    .buttonStyle(ChipButtonStyle(minWidth: 30, height: 30)).help("Nudge phase later")
+                LockButton(model: model)
+                Button { model.resyncDownbeat() } label: { KeyCapLabel(title: "1", key: "SPC") }
+                    .buttonStyle(ChipButtonStyle(color: Theme.hot, isOn: true, minWidth: 34, height: 30, fontSize: 14))
+                    .help("Resync downbeat — make the nearest beat the “1” (Space)")
+            }
+            HStack(spacing: 6) {
+                BarSlider("Latency", value: model.binding(\.audio.latencyMs), range: -200...500, defaultValue: 0,
+                          color: Theme.violet, bipolar: true, height: 26, format: { "\(Int($0.rounded())) ms" })
+                    .frame(width: 190)
+                rangeMenu
+            }
+        }
+        .popover(isPresented: $customRange, arrowEdge: .bottom) { customRangeEditor }
+    }
+
+    private static let ranges: [(String, Double, Double)] = [
+        ("80–160", 80, 160), ("120–200 DnB", 120, 200), ("140–185 Hardstyle", 140, 185), ("60–120", 60, 120),
+    ]
+
+    private var rangeMenu: some View {
+        let a = model.show.audio
+        let current = Self.ranges.first { $0.1 == a.bpmMin && $0.2 == a.bpmMax }?.0 ?? "\(Int(a.bpmMin))–\(Int(a.bpmMax))"
+        return DarkMenu(title: current, systemImage: "arrow.left.and.right", width: 132) {
+            ForEach(Self.ranges, id: \.0) { r in
+                Button(r.0 + " BPM") { model.show.audio.bpmMin = r.1; model.show.audio.bpmMax = r.2 }
+            }
+            Divider()
+            Button("Custom…") { customRange = true }
+        }
+        .help("Tempo search range")
+    }
+
+    private var customRangeEditor: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Custom BPM range").font(.headline)
+            HStack {
+                TextField("Min", value: model.binding(\.audio.bpmMin), format: .number).darkField().frame(width: 70)
+                Text("–")
+                TextField("Max", value: model.binding(\.audio.bpmMax), format: .number).darkField().frame(width: 70)
+                Text("BPM").foregroundStyle(Theme.textDim)
+            }
+            if model.show.audio.bpmMin >= model.show.audio.bpmMax {
+                Text("Min must be lower than max").font(.caption).foregroundStyle(Theme.red)
+            }
+            HStack {
+                Spacer()
+                Button("Done") { fixRange(); customRange = false }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(14)
+        .frame(width: 260)
+    }
+
+    private func fixRange() {
+        var a = model.show.audio
+        a.bpmMin = min(max(a.bpmMin, 30), 299)
+        a.bpmMax = min(max(a.bpmMax, a.bpmMin + 1), 300)
+        model.show.audio = a
+    }
+}
+
+private struct LockButton: View {
+    let model: AppModel
+    var body: some View {
+        let locked = model.meter.locked
+        Button { model.toggleLock() } label: {
+            HStack(spacing: 3) {
+                Image(systemName: locked ? "lock.fill" : "lock.open")
+                Text("LOCK")
+            }
+        }
+        .buttonStyle(ChipButtonStyle(color: Theme.amber, isOn: locked, minWidth: 62, height: 30))
+        .help("Lock the tempo (ignore detection)")
+    }
+}
+
+// MARK: - Spectrum
+
+struct SpectrumMeter: View {
+    let frames: AudioFrameBus
+
+    var body: some View {
+        MeterView<SpectrumNSView>(frames: frames)
+            .padding(6)
+            .background(RoundedRectangle(cornerRadius: Theme.corner).fill(Theme.well))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.stroke))
+    }
+}
+
+// MARK: - Banner
+
+struct AudioBanner: View {
+    let meter: MeterModel
+
+    var body: some View {
+        let st = meter.status
+        if st.message != nil || st.permissionPane != nil {
+            HStack(spacing: 10) {
+                Image(systemName: st.permissionPane != nil ? "hand.raised.fill" : (st.state == .failed ? "exclamationmark.triangle.fill" : "info.circle.fill"))
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.black)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(st.permissionPane != nil ? "Permission needed" : (st.state == .failed ? "Audio problem" : "Audio"))
+                        .font(.system(size: 11, weight: .heavy)).foregroundStyle(.black.opacity(0.75))
+                    Text(st.message ?? "PulseDeck needs access to \(st.permissionPane?.title ?? "audio") to hear the music.")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .lineLimit(2)
+                }
+                Spacer()
+                if let pane = st.permissionPane {
+                    Button { pane.open() } label: {
+                        Label("Open \(pane.title)", systemImage: "gearshape.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12).frame(height: 28)
+                            .background(Capsule().fill(.black.opacity(0.85)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(st.state == .failed || st.permissionPane != nil ? Theme.amber : Theme.accent)
+        }
+    }
+}
+
+// MARK: - Auto VJ + fullscreen escape
+
+private struct AutoVJBlock: View {
+    let model: AppModel
+
+    var body: some View {
+        let on = model.show.autopilot.enabled
+        VStack(spacing: 6) {
+            if model.anyFullscreen {
+                Button { model.exitAllFullscreen() } label: {
+                    VStack(spacing: 0) {
+                        Text("EXIT").font(.system(size: 10, weight: .black))
+                        Text("FULLSCREEN").font(.system(size: 9, weight: .heavy))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(ChipButtonStyle(color: Theme.red, isOn: true, height: 34, fill: true))
+                .help("Leave fullscreen on every output (Esc or ⌘.)")
+            }
+            Button { model.show.autopilot.enabled.toggle() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                    Text("AUTO VJ")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: on, height: model.anyFullscreen ? 26 : 34, fontSize: 12, fill: true))
+            .help("Auto VJ rotates the clips, FX and layers you pre-selected (Auto VJ tab)")
+            if !model.anyFullscreen {
+                Text(countdown)
+                    .font(.system(size: 9.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(on ? Theme.textDim : Theme.textFaint)
+                    .lineLimit(1)
+                    .onTapGesture { model.rightTab = .autoVJ }
+            }
+        }
+    }
+
+    private var countdown: String {
+        guard model.show.autopilot.enabled else { return "off · set up ›" }
+        guard let n = model.autoVJBarsToNextChange else { return "on" }
+        return n <= 1 ? "next change: next bar" : "next change in \(n) bars"
+    }
+}
