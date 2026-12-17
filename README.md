@@ -191,6 +191,8 @@ Planned, in no fixed order and with no dates:
 - [ ] **Microphone mode.** Follow the music in the room when there is no cable or app to listen to. The *Input device* source
       already accepts any Mac input, the built-in mic included, but it isn't tuned for one. This adds a clear *Microphone*
       option, input gain, and beat tracking that copes with room echo and crowd noise.
+- [ ] **Way more clips.** A show holds 32 clips today (4 layers × 8 columns). Add banks of columns you can flip between, more
+      layers, and a media library: drop in a whole folder of videos, then search, tag and drag them onto the grid.
 - [ ] **Better screen mapping.** Build on the Stage editor: test patterns that show which screen is which, screens matched by
       real-world size and the gaps between them, and saved layouts for each venue.
 
