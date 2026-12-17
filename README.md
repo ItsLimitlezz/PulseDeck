@@ -169,3 +169,7 @@ Shows are JSON files (`.pulsedeck`) with media stored as bookmarks, so moved fil
 `~/Library/Application Support/PulseDeck/` and restores the last state on launch.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the internals.
+
+## License
+
+[MIT](LICENSE)
