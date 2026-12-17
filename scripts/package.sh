@@ -36,6 +36,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/PulseDeck"
 strip -S -x "$APP/Contents/MacOS/PulseDeck" 2>/dev/null || true
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+ditto Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
@@ -49,7 +50,16 @@ cp "scripts/dist-readme.txt" "$STAGE/Read Me First.txt"
 ln -s /Applications "$STAGE/Applications"
 
 echo "▸ hdiutil → $DMG"
-hdiutil create -volname "PulseDeck $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+# Built read-write first so the mounted disk can carry the app icon.
+RW="$DIST/rw.dmg"; MNT="$DIST/mnt"
+cp Resources/AppIcon.icns "$STAGE/.VolumeIcon.icns"
+hdiutil create -volname "PulseDeck $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
+mkdir -p "$MNT"
+hdiutil attach "$RW" -nobrowse -noautoopen -mountpoint "$MNT" >/dev/null
+xattr -wx com.apple.FinderInfo "$(printf '0%.0s' {1..16})0400$(printf '0%.0s' {1..44})" "$MNT"   # "has custom icon"
+hdiutil detach "$MNT" >/dev/null
+hdiutil convert "$RW" -format UDZO -ov -o "$DMG" >/dev/null
+rm -rf "$RW" "$MNT"
 codesign --force --sign "$IDENTITY" --timestamp "$DMG"
 rm -rf "$STAGE"
 

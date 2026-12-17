@@ -8,9 +8,9 @@ struct ScreensPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Text("\(model.show.screens.count) output\(model.show.screens.count == 1 ? "" : "s")")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textDim)
+                    .font(Theme.ui(11, .semibold)).foregroundStyle(Theme.textDim)
                 Text("· \(model.displays.count) display\(model.displays.count == 1 ? "" : "s") connected")
-                    .font(.system(size: 11)).foregroundStyle(Theme.textFaint)
+                    .font(Theme.ui(11)).foregroundStyle(Theme.textFaint)
                 Spacer()
                 Button { model.refreshDisplays() } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(ChipButtonStyle(height: 26)).help("Refresh displays")
@@ -18,7 +18,7 @@ struct ScreensPanel: View {
                     ForEach(ResolutionPreset.all) { p in Button(p.name) { model.addScreen(preset: p) } }
                 } label: {
                     Label("Add output", systemImage: "plus")
-                        .font(.system(size: 11.5, weight: .bold))
+                        .font(Theme.ui(11.5, .bold))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 10).frame(height: 26)
                         .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.accent))
@@ -31,7 +31,7 @@ struct ScreensPanel: View {
             }
             if model.show.screens.isEmpty {
                 Text("No outputs. Add one to start sending visuals to a display or window.")
-                    .font(.system(size: 12)).foregroundStyle(Theme.textFaint)
+                    .font(Theme.ui(12)).foregroundStyle(Theme.textFaint)
                     .frame(maxWidth: .infinity, minHeight: 60)
             }
         }
@@ -67,32 +67,31 @@ private struct ScreenCard: View {
         HStack(spacing: 8) {
             Button { model.updateScreen(id: id) { $0.enabled.toggle() } } label: {
                 Image(systemName: "power")
-                    .font(.system(size: 12, weight: .black))
+                    .font(Theme.ui(12, .black))
                     .foregroundStyle(screen.enabled ? Color.black : Theme.textFaint)
                     .frame(width: 26, height: 26)
                     .background(Circle().fill(screen.enabled ? Theme.green : Theme.well))
                     .overlay(Circle().strokeBorder(screen.enabled ? Theme.green : Theme.strokeStrong))
-                    .shadow(color: screen.enabled ? Theme.green.opacity(0.5) : .clear, radius: 5)
             }
             .buttonStyle(.plain)
             .help(screen.enabled ? "Output on — click to close its window" : "Output off — click to open")
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
-                    Text(screen.name).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Theme.text).lineLimit(1)
-                    if screen.wall.enabled { tag("WALL \(screen.wall.columns)×\(screen.wall.rows)", Theme.violet) }
+                    Text(screen.name).font(Theme.ui(12.5, .bold)).foregroundStyle(Theme.text).lineLimit(1)
+                    if screen.wall.enabled { tag("WALL \(screen.wall.columns)×\(screen.wall.rows)", Theme.soft) }
                     if screen.led.enabled { tag("LED", Theme.amber) }
                     if screen.fullscreen { tag("FULL", Theme.accent) }
                     if model.isMappedToStage(screen) { tag("STAGE", Theme.green) }
                     if model.previewScreenID == id { tag("PREVIEW", Theme.textDim) }
                 }
                 Text(verbatim: "\(screen.width)×\(screen.height) · \(rotationText) · \(displayLabel(screen.assignedDisplay(in: model.displays), assigned: screen.hasDisplay, name: screen.displayName))")
-                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                    .font(Theme.ui(10.5, .medium).monospacedDigit())
                     .foregroundStyle(Theme.textFaint).lineLimit(1)
             }
             Spacer(minLength: 4)
             Image(systemName: "chevron.down")
-                .font(.system(size: 11, weight: .bold))
+                .font(Theme.ui(11, .bold))
                 .foregroundStyle(Theme.textDim)
                 .rotationEffect(.degrees(expanded ? 180 : 0))
         }
@@ -113,9 +112,9 @@ private struct ScreenCard: View {
     private var rotationText: String { screen.rotation == .r0 ? "0°" : "\(screen.rotation.rawValue)°" }
 
     private func tag(_ t: String, _ c: Color) -> some View {
-        Text(t).font(.system(size: 8.5, weight: .heavy)).foregroundStyle(c)
+        Text(t).font(Theme.ui(8.5, .heavy)).foregroundStyle(c)
             .padding(.horizontal, 4).padding(.vertical, 1)
-            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(c.opacity(0.7)))
+            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(c.opacity(0.7)))
     }
 
     func displayLabel(_ display: DisplayInfo?, assigned: Bool, name: String?) -> String {
@@ -161,11 +160,11 @@ private struct ScreenCard: View {
                     get: { screen.stageRegion != nil },
                     set: { $0 ? model.addToStage(screenID: id) : model.removeFromStage(screenID: id) }))
                     .toggleStyle(.checkbox)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(Theme.ui(11.5, .semibold))
                 if model.isMappedToStage(screen) {
-                    Text("MAPPED TO STAGE").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black)
+                    Text("MAPPED TO STAGE").font(Theme.ui(9, .heavy)).foregroundStyle(.black)
                         .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: 3).fill(Theme.green))
+                        .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.green))
                 }
                 Spacer(minLength: 0)
                 Button("Edit stage…") { model.selectedStageScreenID = screen.stageRegion != nil ? id : model.selectedStageScreenID; model.stageEditorOpen = true }
@@ -173,7 +172,7 @@ private struct ScreenCard: View {
             }
             if model.isMappedToStage(screen) {
                 Text("This output shows its patch of the Stage: fit, pan/zoom and layers come from the Stage canvas. Rotation and LED look still apply.")
-                    .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                    .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -236,27 +235,27 @@ private struct ScreenCard: View {
         SubHeader(title: "Video wall (multi-monitor)")
         HStack(spacing: 6) {
             ChipToggle(title: wall.enabled ? "On" : "Off", isOn: model.screenBinding(id, \.wall.enabled, fallback: false),
-                       color: Theme.violet, systemImage: "rectangle.split.2x2", minWidth: 64)
+                       color: Theme.soft, systemImage: "rectangle.split.2x2", minWidth: 64)
             PillPicker(options: Self.wallPresets.map { ($0.0, $0.0) } + [("custom", "Custom")],
                        selection: Binding(
                         get: { Self.wallPresets.first { $0.1 == wall.columns && $0.2 == wall.rows }?.0 ?? "custom" },
                         set: { key in
                             guard let p = Self.wallPresets.first(where: { $0.0 == key }) else { return }
                             model.updateScreen(id: id) { $0.wall.columns = p.1; $0.wall.rows = p.2 }
-                        }), color: Theme.violet)
+                        }), color: Theme.soft)
         }
         if wall.enabled {
             HStack(spacing: 10) {
                 Stepper(value: model.screenBinding(id, \.wall.columns, fallback: 2), in: 1...8) {
-                    Text("\(wall.columns) col").font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    Text("\(wall.columns) col").font(Theme.ui(11, .semibold).monospacedDigit())
                 }
                 Stepper(value: model.screenBinding(id, \.wall.rows, fallback: 1), in: 1...8) {
-                    Text("\(wall.rows) row").font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    Text("\(wall.rows) row").font(Theme.ui(11, .semibold).monospacedDigit())
                 }
                 Spacer()
                 let c = WallLayout.canvasSize(tileWidth: screen.width, tileHeight: screen.height, wall: wall)
                 Text(verbatim: "canvas \(c.width)×\(c.height)")
-                    .font(.system(size: 10.5, weight: .medium).monospacedDigit()).foregroundStyle(Theme.textFaint)
+                    .font(Theme.ui(10.5, .medium).monospacedDigit()).foregroundStyle(Theme.textFaint)
             }
             HStack(spacing: 6) {
                 mmField("Bezel", \.wall.bezelMM, 12)
@@ -264,7 +263,7 @@ private struct ScreenCard: View {
                 mmField("Panel H", \.wall.panelHeightMM, 336)
             }
             Text("Resolution above is per tile (one monitor). Bezel = gap between the active areas of two neighbours.")
-                .font(.system(size: 10)).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
+                .font(Theme.ui(10)).foregroundStyle(Theme.textFaint).fixedSize(horizontal: false, vertical: true)
             Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                 ForEach(0..<max(1, wall.rows), id: \.self) { r in
                     GridRow {
@@ -272,13 +271,13 @@ private struct ScreenCard: View {
                             let i = r * max(1, wall.columns) + c
                             let tileAssigned = wall.tileDisplayIDs.indices.contains(i) && wall.tileDisplayIDs[i] != nil
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Tile \(c + 1),\(r + 1)").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.textFaint)
+                                Text("Tile \(c + 1),\(r + 1)").font(Theme.ui(9, .heavy)).foregroundStyle(Theme.textFaint)
                                 displayMenu(title: displayLabel(wall.tileDisplay(i, in: model.displays), assigned: tileAssigned, name: nil)) { d in
                                     model.updateScreen(id: id) { $0.wall.assign(display: d, toTile: i) }
                                 }
                             }
                             .padding(6)
-                            .background(RoundedRectangle(cornerRadius: 5).fill(Theme.well))
+                            .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.well))
                         }
                     }
                 }
@@ -288,10 +287,10 @@ private struct ScreenCard: View {
 
     private func mmField(_ label: String, _ kp: WritableKeyPath<ScreenConfig, Float>, _ fallback: Float) -> some View {
         HStack(spacing: 4) {
-            Text(label).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
+            Text(label).font(Theme.ui(10.5, .semibold)).foregroundStyle(Theme.textDim).lineLimit(1)
             TextField(label, value: model.screenBinding(id, kp, fallback: fallback), format: .number.precision(.fractionLength(0...1)))
                 .darkField()
-            Text("mm").font(.system(size: 10)).foregroundStyle(Theme.textFaint)
+            Text("mm").font(Theme.ui(10)).foregroundStyle(Theme.textFaint)
         }
     }
 
@@ -316,18 +315,18 @@ private struct StageSummaryCard: View {
         let mapped = model.show.screens.filter { $0.stageRegion != nil }.count
         HStack(spacing: 10) {
             Image(systemName: "rectangle.3.group")
-                .font(.system(size: 16, weight: .bold))
+                .font(Theme.ui(16, .bold))
                 .foregroundStyle(stage.enabled ? Theme.green : Theme.textFaint)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text("Stage").font(.system(size: 12.5, weight: .bold))
-                    Text(stage.enabled ? "ON" : "OFF").font(.system(size: 9, weight: .heavy))
+                    Text("Stage").font(Theme.ui(12.5, .bold))
+                    Text(stage.enabled ? "ON" : "OFF").font(Theme.ui(9, .heavy))
                         .foregroundStyle(stage.enabled ? .black : Theme.textDim)
                         .padding(.horizontal, 4).padding(.vertical, 1)
-                        .background(RoundedRectangle(cornerRadius: 3).fill(stage.enabled ? Theme.green : Theme.well))
+                        .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(stage.enabled ? Theme.green : Theme.well))
                 }
                 Text(verbatim: "\(stage.width)×\(stage.height) · \(mapped) screen\(mapped == 1 ? "" : "s") mapped · spanning content")
-                    .font(.system(size: 10.5, weight: .medium).monospacedDigit()).foregroundStyle(Theme.textFaint)
+                    .font(Theme.ui(10.5, .medium).monospacedDigit()).foregroundStyle(Theme.textFaint)
             }
             Spacer(minLength: 4)
             Button { model.stageEditorOpen = true } label: { Label("Stage editor", systemImage: "square.and.pencil") }
@@ -378,7 +377,7 @@ struct FullscreenButton: View {
                     }
                 } label: {
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .heavy))
+                        .font(Theme.ui(10, .heavy))
                         .foregroundStyle(Theme.text)
                         .frame(width: 30, height: 30)
                         .contentShape(Rectangle())

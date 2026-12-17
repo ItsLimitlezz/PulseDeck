@@ -4,13 +4,18 @@ import PulseCore
 /// Clip + layer inspector shown under the grid.
 struct InspectorView: View {
     let model: AppModel
+    var axis: Axis = .horizontal
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ClipInspector(model: model)
-                .frame(maxWidth: .infinity)
-            LayerInspector(model: model, index: model.selectedLayer)
-                .frame(width: 330)
+        GeometryReader { geo in
+            let layout = axis == .horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
+            layout {
+                ClipInspector(model: model)
+                    .frame(maxWidth: .infinity)
+                LayerInspector(model: model, index: model.selectedLayer)
+                    .frame(width: axis == .horizontal ? min(330, geo.size.width * 0.42) : nil,
+                           height: axis == .vertical ? min(360, geo.size.height * 0.45) : nil)
+            }
         }
     }
 }
@@ -26,7 +31,7 @@ private struct ClipInspector: View {
         Panel(clip.map { "Clip · \($0.name)" } ?? "Clip", systemImage: "square.on.square") {
             if let ref {
                 Text("L\(ref.layer + 1) · \(ref.column + 1)")
-                    .font(.system(size: 10, weight: .bold).monospacedDigit())
+                    .font(Theme.ui(10, .bold).monospacedDigit())
                     .foregroundStyle(Theme.textFaint)
             }
         } content: {
@@ -37,7 +42,11 @@ private struct ClipInspector: View {
                 }
                 .scrollIndicators(.automatic)
             } else if let ref {
-                EmptyCellEditor(model: model, ref: ref)
+                ScrollView(.vertical) {
+                    EmptyCellEditor(model: model, ref: ref)
+                        .padding(.trailing, 4)
+                }
+                .scrollIndicators(.automatic)
             } else {
                 placeholder
             }
@@ -47,7 +56,7 @@ private struct ClipInspector: View {
 
     private var placeholder: some View {
         Text("Select a cell to edit it.")
-            .font(.system(size: 12)).foregroundStyle(Theme.textFaint)
+            .font(Theme.ui(12)).foregroundStyle(Theme.textFaint)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -59,11 +68,12 @@ private struct EmptyCellEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Empty cell — drop videos or images from Finder, or add a generator:")
-                .font(.system(size: 12)).foregroundStyle(Theme.textDim)
+                .font(Theme.ui(12)).foregroundStyle(Theme.textDim)
+                .fixedSize(horizontal: false, vertical: true)
             SubHeader(title: "Visual generators")
             chips(GeneratorKind.classicVisuals, color: Theme.accent)
             SubHeader(title: "Genre generators")
-            chips(GeneratorKind.genre, color: Theme.violet)
+            chips(GeneratorKind.genre, color: Theme.soft)
             SubHeader(title: "Techno (monochrome)")
             chips(GeneratorKind.techno, color: .white)
             SubHeader(title: "Lights")
@@ -82,7 +92,7 @@ private struct EmptyCellEditor: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: g.symbolName).foregroundStyle(color)
-                        Text(g.displayName).lineLimit(1)
+                        Text(g.displayName).lineLimit(1).minimumScaleFactor(0.75)
                         Spacer(minLength: 0)
                     }
                 }
@@ -104,12 +114,12 @@ private struct ClipEditor: View {
             HStack(spacing: 8) {
                 ClipThumbnail(clip: clip)
                     .frame(width: 80, height: 45)
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner))
                 VStack(alignment: .leading, spacing: 4) {
                     TextField("Name", text: model.clipBinding(ref, \.name, fallback: ""))
                         .darkField()
                     Text(kindLabel)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(Theme.ui(10.5, .semibold))
                         .foregroundStyle(isLight ? Theme.amber : Theme.textDim)
                         .lineLimit(1).truncationMode(.middle)
                 }
@@ -183,8 +193,8 @@ private struct ClipEditor: View {
                       defaultValue: 1, format: BarSlider.percent)
         }
         BarSlider("Saturation", value: model.clipBinding(ref, \.params.saturation, fallback: 1), range: 0...1,
-                  defaultValue: 1, color: Theme.violet, format: { $0 < 0.01 ? "Mono" : BarSlider.percent($0) })
-        Text(g.blurb).font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                  defaultValue: 1, color: Theme.soft, format: { $0 < 0.01 ? "Mono" : BarSlider.percent($0) })
+        Text(g.blurb).font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
     }
 
     @ViewBuilder private var lightControls: some View {
@@ -212,6 +222,17 @@ private struct LayerInspector: View {
     let model: AppModel
     let index: Int
 
+    private func switches(icons: Bool) -> some View {
+        HStack(spacing: 6) {
+            ChipToggle(title: "Bypass", isOn: model.layerBinding(index, \.bypass, fallback: false), color: Theme.red,
+                       systemImage: icons ? "eye.slash" : nil, minWidth: icons ? 90 : 0)
+            ChipToggle(title: "Solo", isOn: model.layerBinding(index, \.solo, fallback: false), color: Theme.amber,
+                       systemImage: icons ? "headphones" : nil, minWidth: icons ? 80 : 0)
+            Spacer(minLength: 0)
+            Button("Clear") { model.clearLayer(index) }.buttonStyle(ChipButtonStyle(color: Theme.hot))
+        }
+    }
+
     var body: some View {
         let layer = model.show.layers[min(max(index, 0), model.show.layers.count - 1)]
         Panel("Layer \(index + 1)", systemImage: "square.3.layers.3d") {
@@ -227,13 +248,9 @@ private struct LayerInspector: View {
                         }
                         Spacer()
                     }
-                    HStack(spacing: 6) {
-                        ChipToggle(title: "Bypass", isOn: model.layerBinding(index, \.bypass, fallback: false), color: Theme.red,
-                                   systemImage: "eye.slash", minWidth: 90)
-                        ChipToggle(title: "Solo", isOn: model.layerBinding(index, \.solo, fallback: false), color: Theme.amber,
-                                   systemImage: "headphones", minWidth: 80)
-                        Spacer()
-                        Button("Clear") { model.clearLayer(index) }.buttonStyle(ChipButtonStyle(color: Theme.hot))
+                    ViewThatFits(in: .horizontal) {
+                        switches(icons: true)
+                        switches(icons: false)
                     }
                     SubHeader(title: "Audio modulation")
                     FieldRow(label: "Source", labelWidth: 62) {
@@ -243,7 +260,7 @@ private struct LayerInspector: View {
                         Spacer()
                     }
                     BarSlider("Amount", value: model.layerBinding(index, \.modAmount, fallback: 1), range: 0...1, defaultValue: 1,
-                              color: Theme.violet, format: BarSlider.percent)
+                              color: Theme.soft, format: BarSlider.percent)
                         .opacity(layer.modSource == .none ? 0.4 : 1)
                     SubHeader(title: "Auto-advance")
                     PillPicker(options: [(0, "Off"), (1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "16")],
@@ -253,7 +270,7 @@ private struct LayerInspector: View {
                         .opacity(layer.autoAdvanceBars == 0 ? 0.4 : 1)
                     Text(layer.autoAdvanceBars == 0 ? "Plays the triggered clip until changed."
                          : "Steps to the \(layer.advanceMode == .next ? "next" : "a random") filled cell every \(layer.autoAdvanceBars) bar\(layer.autoAdvanceBars == 1 ? "" : "s").")
-                        .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                 }
                 .padding(.trailing, 4)
             }

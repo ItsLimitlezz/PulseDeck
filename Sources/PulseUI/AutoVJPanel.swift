@@ -19,12 +19,12 @@ struct AutoVJPanel: View {
                                    color: Theme.accent, systemImage: "sparkles")
                         if let n = model.autoVJBarsToNextChange {
                             Text("next change in \(n) bar\(n == 1 ? "" : "s")")
-                                .font(.system(size: 11, weight: .semibold).monospacedDigit()).foregroundStyle(Theme.textDim)
+                                .font(Theme.ui(11, .semibold).monospacedDigit()).foregroundStyle(Theme.textDim)
                         }
                         Spacer()
                     }
                     Text("Pick the clips, FX and layers below; Auto VJ rotates them on bar lines (and on drops). Triggering by hand restarts the clip countdown.")
-                        .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                     LabeledPills(label: "Order", options: AutoOrder.allCases.map { ($0, $0.displayName) },
                                  selection: model.binding(\.autopilot.order), labelWidth: 54)
@@ -51,7 +51,7 @@ struct AutoVJPanel: View {
                     Text(ap.clipMode == .columns
                          ? "Click column headers in the grid to include or exclude them. \(model.autoVJColumnCandidates.count) column\(model.autoVJColumnCandidates.count == 1 ? "" : "s") with content in the pool."
                          : "Click cells in the grid to include or exclude them. Each layer picks one of its included cells — new combinations every change.")
-                        .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 6) {
                         Button("All") { model.setAutoPool(.all) }.buttonStyle(ChipButtonStyle(height: 24, fill: true))
@@ -63,11 +63,11 @@ struct AutoVJPanel: View {
             }
 
             Panel("FX", systemImage: "wand.and.stars") {
-                ChipToggle(title: ap.changeFX ? "On" : "Off", isOn: model.binding(\.autopilot.changeFX), color: Theme.violet, minWidth: 44)
+                ChipToggle(title: ap.changeFX ? "On" : "Off", isOn: model.binding(\.autopilot.changeFX), color: Theme.soft, minWidth: 44)
             } content: {
                 VStack(alignment: .leading, spacing: 8) {
                     LabeledPills(label: "Every", options: Self.bars.map { ($0.0, $0.1 + " bars") },
-                                 selection: model.binding(\.autopilot.fxEveryBars), color: Theme.violet, labelWidth: 54)
+                                 selection: model.binding(\.autopilot.fxEveryBars), color: Theme.soft, labelWidth: 54)
                     HStack(spacing: 6) {
                         Button("All presets") { model.show.autopilot.fxPool = [] }.buttonStyle(ChipButtonStyle(height: 22, fill: true))
                         Button("Calm only") {
@@ -84,7 +84,7 @@ struct AutoVJPanel: View {
                                 get: { ap.fxPool.isEmpty || ap.fxPool.contains(p.name) },
                                 set: { on in togglePreset(p.name, on) })) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.name).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                                    Text(p.name).font(Theme.ui(11.5, .semibold)).lineLimit(1)
                                     IntensityBar(value: p.intensity).padding(.horizontal, -6).frame(width: 60)
                                 }
                             }
@@ -97,11 +97,11 @@ struct AutoVJPanel: View {
                     .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.well))
                     .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(Theme.stroke))
                     Text(ap.fxPool.isEmpty ? "All presets in the pool." : "\(ap.fxPool.count) of \(FXPreset.all.count) presets in the pool.")
-                        .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                     HStack(spacing: 6) {
-                        ChipToggle(title: "Use column scenes", isOn: model.binding(\.autopilot.preferColumnScenes), color: Theme.violet,
+                        ChipToggle(title: "Use column scenes", isOn: model.binding(\.autopilot.preferColumnScenes), color: Theme.soft,
                                    systemImage: "theatermask.and.paintbrush")
-                        ChipToggle(title: "Hue drift", isOn: model.binding(\.autopilot.hueDrift), color: Theme.violet,
+                        ChipToggle(title: "Hue drift", isOn: model.binding(\.autopilot.hueDrift), color: Theme.soft,
                                    systemImage: "paintpalette")
                     }
                 }
@@ -128,7 +128,7 @@ struct AutoVJPanel: View {
                         Spacer(minLength: 0)
                     }
                     Text("Randomly bypasses some pool layers (never all). Turning Auto VJ off restores them.")
-                        .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .opacity(ap.layerShuffle ? 1 : 0.5)

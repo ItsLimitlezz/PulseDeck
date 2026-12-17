@@ -982,10 +982,10 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         refreshDisplays()
     }
 
-    public var windowTitle: String {
-        if let documentURL { return "PulseDeck — \(documentURL.deletingPathExtension().lastPathComponent)" }
-        return "PulseDeck — \(show.name)"
-    }
+    public var windowTitle: String { "PulseDeck — \(showTitle)" }
+
+    /// The open document's name, or the show's own name before it is saved.
+    var showTitle: String { documentURL?.deletingPathExtension().lastPathComponent ?? show.name }
 
     // MARK: Panels (UI)
 

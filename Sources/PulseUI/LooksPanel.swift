@@ -11,20 +11,20 @@ struct LooksPanel: View {
             Panel("Genre looks", systemImage: "theatermask.and.paintbrush") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Each look fills a column with layered generators and stores an FX scene that switches in when the column is triggered.")
-                        .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                     FieldRow(label: "Column", labelWidth: 52) {
                         PillPicker(options: (0..<Show.columnCount).map { ($0, "\($0 + 1)") },
                                    selection: Binding(get: { model.lookTargetColumn }, set: { model.lookTargetColumn = $0 }),
-                                   color: Theme.violet)
+                                   color: Theme.soft)
                     }
                     let current = model.show.columnLooks.indices.contains(target) ? model.show.columnLooks[target] : nil
                     Text(columnStatus(target, look: current))
-                        .font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.textDim)
+                        .font(Theme.ui(10.5, .medium)).foregroundStyle(Theme.textDim)
                     Button { model.confirmApplyGenreBank() } label: {
                         Label("Load genre bank into columns 1–8", systemImage: "square.grid.3x3.fill")
                     }
-                    .buttonStyle(ChipButtonStyle(color: Theme.violet, isOn: true, height: 30, fill: true))
+                    .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, height: 30, fill: true))
                     .help("Fills columns 1–8 with the first eight looks. Asks before replacing existing clips.")
                 }
             }
@@ -53,31 +53,31 @@ private struct LookCard: View {
             HStack(alignment: .top, spacing: 10) {
                 LookSwatch(look: look)
                     .frame(width: 92, height: 58)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.strokeStrong))
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).strokeBorder(Theme.strokeStrong))
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(look.name).font(.system(size: 13, weight: .heavy)).foregroundStyle(Theme.text)
+                        Text(look.name.uppercased()).font(Theme.display(14)).foregroundStyle(Theme.text)
                         Text("\(Int(look.bpmMin))–\(Int(look.bpmMax)) BPM")
-                            .font(.system(size: 9.5, weight: .heavy).monospacedDigit())
+                            .font(Theme.ui(9.5, .heavy).monospacedDigit())
                             .foregroundStyle(inRange ? .black : Theme.textDim)
                             .padding(.horizontal, 5).padding(.vertical, 1.5)
-                            .background(RoundedRectangle(cornerRadius: 3).fill(inRange ? Theme.green : Theme.well))
+                            .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(inRange ? Theme.green : Theme.well))
                         Spacer(minLength: 0)
                         if !appliedColumns.isEmpty {
                             Text("COL " + appliedColumns.map { "\($0 + 1)" }.joined(separator: ","))
-                                .font(.system(size: 8.5, weight: .heavy)).foregroundStyle(Theme.violet)
+                                .font(Theme.ui(8.5, .heavy)).foregroundStyle(Theme.soft)
                         }
                     }
                     Text(look.tagline)
-                        .font(.system(size: 11)).foregroundStyle(Theme.textDim)
+                        .font(Theme.ui(11)).foregroundStyle(Theme.textDim)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 4) {
                         ForEach(Array(look.layers.enumerated()), id: \.offset) { _, l in
                             if let g = l.clip.content.generator {
                                 Label(g.displayName, systemImage: g.symbolName)
                                     .labelStyle(.iconOnly)
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(Theme.ui(10, .bold))
                                     .foregroundStyle(.white.opacity(0.85))
                                     .frame(width: 20, height: 20)
                                     .background(Circle().fill(Theme.hue(l.clip.params.hue1, s: 0.8 * Double(l.clip.params.saturation), b: 0.45)))
@@ -86,7 +86,7 @@ private struct LookCard: View {
                             }
                         }
                         Text(look.layers.compactMap { $0.clip.content.generator?.displayName }.joined(separator: " + "))
-                            .font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                            .font(Theme.ui(9.5, .semibold)).foregroundStyle(Theme.textFaint).lineLimit(1)
                     }
                 }
             }
@@ -107,7 +107,7 @@ private struct LookCard: View {
         .padding(10)
         .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.panel))
         .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-            .strokeBorder(appliedColumns.isEmpty ? Theme.stroke : Theme.violet.opacity(0.5)))
+            .strokeBorder(appliedColumns.isEmpty ? Theme.stroke : Theme.soft.opacity(0.5)))
     }
 }
 
@@ -132,7 +132,7 @@ struct LookSwatch: View {
                            center: .center, startRadius: 12, endRadius: 58)
             if let g = look.layers.last?.clip.content.generator {
                 Image(systemName: g.symbolName)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(Theme.ui(20, .semibold))
                     .foregroundStyle(.white.opacity(0.35 + 0.5 * lum))
             }
         }

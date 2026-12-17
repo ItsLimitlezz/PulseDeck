@@ -71,20 +71,21 @@ struct PreviewPanel: View {
                     .aspectRatio(CGFloat(isStage ? model.show.stage.aspect : previewAspect(screen)), contentMode: .fit)
                 if model.show.fx.blackout {
                     Text("BLACKOUT")
-                        .font(.system(size: 13, weight: .black)).tracking(2)
+                        .font(Theme.ui(13, .black)).tracking(2)
                         .foregroundStyle(Theme.red)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Capsule().fill(.black.opacity(0.7)))
                         .overlay(Capsule().strokeBorder(Theme.red))
                 }
                 if screen == nil && !isStage {
-                    Text("Add a screen to see a preview").font(.system(size: 12)).foregroundStyle(Theme.textFaint)
+                    Text("Add a screen to see a preview").font(Theme.ui(12)).foregroundStyle(Theme.textFaint)
                 }
             }
             .frame(maxWidth: .infinity)
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.strokeStrong))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner))
+            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(Theme.strokeStrong))
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -104,10 +105,10 @@ private struct FPSBadge: View {
     var body: some View {
         if let fps = meter.renderStats.fps[id] {
             Text("\(Int(fps.rounded())) FPS")
-                .font(.system(size: 9.5, weight: .heavy).monospacedDigit())
+                .font(Theme.ui(9.5, .heavy).monospacedDigit())
                 .foregroundStyle(fps >= 55 ? Theme.green : Theme.amber)
                 .padding(.horizontal, 5).padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 3).fill(Theme.well))
+                .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.well))
         }
     }
 }
@@ -122,7 +123,7 @@ struct MasterStrip: View {
             Button { model.toggleBlackout() } label: {
                 VStack(spacing: 1) {
                     Image(systemName: blackout ? "moon.fill" : "moon")
-                    KeyCapLabel(title: "BLACKOUT", key: "B").font(.system(size: 11, weight: .black))
+                    KeyCapLabel(title: "BLACKOUT", key: "B").font(Theme.ui(11, .black))
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -135,7 +136,7 @@ struct MasterStrip: View {
                 BarSlider("Master", value: model.binding(\.fx.brightness), range: 0...2, defaultValue: 1, color: Theme.text,
                           format: BarSlider.percent)
                     .frame(height: 23)
-                BarSlider("Hue shift", value: model.binding(\.fx.hueShift), range: 0...1, defaultValue: 0, color: Theme.violet,
+                BarSlider("Hue shift", value: model.binding(\.fx.hueShift), range: 0...1, defaultValue: 0, color: Theme.soft,
                           format: { "\(Int(($0 * 360).rounded()))°" })
                     .frame(height: 23)
             }
@@ -155,7 +156,7 @@ private struct FlashButton: View {
         } label: {
             VStack(spacing: 1) {
                 Image(systemName: "bolt.fill")
-                KeyCapLabel(title: "FLASH", key: "F").font(.system(size: 11, weight: .black))
+                KeyCapLabel(title: "FLASH", key: "F").font(Theme.ui(11, .black))
             }
             .frame(maxWidth: .infinity)
         }

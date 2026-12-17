@@ -10,6 +10,9 @@ public struct PulseCommands: Commands {
     }
 
     public var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About PulseDeck") { AboutView.show() }
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Show") { model.confirmNewShow() }
                 .keyboardShortcut("n", modifiers: .command)

@@ -52,7 +52,8 @@ enum MeterColors {
     static let stroke = NSColor(Theme.strokeStrong)
     static let hot = NSColor(Theme.hot)
     static let accent = NSColor(Theme.accent)
-    static let violet = NSColor(Theme.violet)
+    static let soft = NSColor(Theme.soft)
+    static let onAccent = NSColor(Theme.onAccent)
     static let faint = NSColor(Theme.textFaint)
     static let dim = NSColor(Theme.textDim)
     static let text = NSColor(Theme.text)
@@ -75,11 +76,9 @@ private func drawText(_ s: String, at p: CGPoint, font: NSFont, color: NSColor, 
 // MARK: - Spectrum
 
 final class SpectrumNSView: DisplayLinkedView {
-    private let labelFont = NSFont.systemFont(ofSize: 8, weight: .heavy)
-    private lazy var barColors: [NSColor] = (0..<64).map { i in
-        let hue = (0.55 + 0.4 * Double(i) / 64).truncatingRemainder(dividingBy: 1)
-        return NSColor(hue: hue, saturation: 0.75, brightness: 0.95, alpha: 0.85)
-    }
+    private let labelFont = Theme.nsFont(.monoBold, 8)
+    /// Bass in magenta, the rest in cyan, like the icon.
+    private let barColors: [NSColor] = (0..<64).map { $0 < 10 ? MeterColors.hot : MeterColors.accent }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
@@ -87,13 +86,16 @@ final class SpectrumNSView: DisplayLinkedView {
         let w = bounds.width, h = bounds.height
         let side: CGFloat = 64
         let specW = max(w - side - 8, 10)
-        let n = 64
+        // 64 bands when there is room; narrower meters merge neighbours (peak) instead of overflowing.
         let gap: CGFloat = 1.5
+        let n = [64, 32, 16].first { (specW + gap) / CGFloat($0) >= gap + 1.5 } ?? 8
+        let merge = 64 / n
         let bw = max((specW - gap * CGFloat(n - 1)) / CGFloat(n), 1)
         for i in 0..<n {
-            let v = CGFloat(min(max(f.spectrum[i], 0), 1))
+            let peak = (i * merge..<(i + 1) * merge).map { f.spectrum[$0] }.max() ?? 0
+            let v = CGFloat(min(max(peak, 0), 1))
             let bh = max(1.5, v * (h - 4))
-            ctx.setFillColor(barColors[i].cgColor)
+            ctx.setFillColor(barColors[i * merge].cgColor)
             ctx.fill(CGRect(x: CGFloat(i) * (bw + gap), y: h - bh, width: bw, height: bh))
         }
         // Onset level (dashed)
@@ -104,18 +106,18 @@ final class SpectrumNSView: DisplayLinkedView {
         ctx.strokeLineSegments(between: [CGPoint(x: 0, y: onsetY), CGPoint(x: specW, y: onsetY)])
         ctx.setLineDash(phase: 0, lengths: [])
         // Band meters
-        let bands: [(String, Float, NSColor)] = [("B", f.bass, MeterColors.hot), ("M", f.mid, MeterColors.violet), ("H", f.high, MeterColors.accent)]
+        let bands: [(String, Float, NSColor)] = [("B", f.bass, MeterColors.hot), ("M", f.mid, MeterColors.soft), ("H", f.high, MeterColors.accent)]
         let bx0 = specW + 8, bbw: CGFloat = 12
         for (i, b) in bands.enumerated() {
             let x = bx0 + CGFloat(i) * (bbw + 4)
             let full = CGRect(x: x, y: 0, width: bbw, height: h - 12)
             ctx.setFillColor(MeterColors.well.cgColor)
-            ctx.addPath(CGPath(roundedRect: full, cornerWidth: 2, cornerHeight: 2, transform: nil)); ctx.fillPath()
+            ctx.addPath(CGPath(roundedRect: full, cornerWidth: 0, cornerHeight: 0, transform: nil)); ctx.fillPath()
             let vh = CGFloat(min(max(b.1, 0), 1)) * full.height
             if vh > 0.5 {
                 ctx.setFillColor(b.2.cgColor)
                 ctx.addPath(CGPath(roundedRect: CGRect(x: x, y: full.maxY - vh, width: bbw, height: vh),
-                                   cornerWidth: min(2, vh / 2), cornerHeight: min(2, vh / 2), transform: nil))
+                                   cornerWidth: 0, cornerHeight: 0, transform: nil))
                 ctx.fillPath()
             }
             drawText(b.0, at: CGPoint(x: x + bbw / 2, y: h - 5), font: labelFont, color: MeterColors.faint, centered: true)
@@ -131,9 +133,9 @@ final class SpectrumNSView: DisplayLinkedView {
 // MARK: - Beat lights
 
 final class BeatLightsNSView: DisplayLinkedView {
-    private let numFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .heavy)
-    private let smallFont = NSFont.systemFont(ofSize: 9.5, weight: .heavy)
-    private let barFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold)
+    private let numFont = Theme.nsFont(.display, 14)
+    private let smallFont = Theme.nsFont(.mono, 9.5)
+    private let barFont = Theme.nsFont(.monoBold, 11)
     private var lastKey = ""
 
     override func shouldRedraw() -> Bool {
@@ -158,7 +160,7 @@ final class BeatLightsNSView: DisplayLinkedView {
             let r = CGRect(x: CGFloat(i) * (lw + gap), y: 2, width: lw, height: lh)
             let on = i == beatInBar && f.hasTempo
             let color = i == 0 ? MeterColors.hot : MeterColors.accent
-            let path = CGPath(roundedRect: r, cornerWidth: 5, cornerHeight: 5, transform: nil)
+            let path = CGPath(roundedRect: r, cornerWidth: 0, cornerHeight: 0, transform: nil)
             ctx.saveGState()
             if on { ctx.setShadow(offset: .zero, blur: 12 * glow, color: color.withAlphaComponent(glow).cgColor) }
             ctx.setFillColor(on ? color.withAlphaComponent(0.35 + 0.65 * glow).cgColor : MeterColors.well.cgColor)
@@ -166,9 +168,9 @@ final class BeatLightsNSView: DisplayLinkedView {
             ctx.restoreGState()
             ctx.setStrokeColor(i == 0 ? MeterColors.hot.withAlphaComponent(0.6).cgColor : MeterColors.stroke.cgColor)
             ctx.setLineWidth(1)
-            ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 5, cornerHeight: 5, transform: nil)); ctx.strokePath()
+            ctx.addPath(CGPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerWidth: 0, cornerHeight: 0, transform: nil)); ctx.strokePath()
             drawText("\(i + 1)", at: CGPoint(x: r.midX, y: r.midY), font: numFont,
-                     color: on ? .black : MeterColors.faint, centered: true)
+                     color: on ? MeterColors.onAccent : MeterColors.faint, centered: true)
         }
         drawText("BAR", at: CGPoint(x: 0, y: lh + 10), font: smallFont, color: MeterColors.faint)
         let bar = f.clock.bar(at: now)
@@ -178,7 +180,7 @@ final class BeatLightsNSView: DisplayLinkedView {
                         rect: CGRect(x: bounds.width - 92, y: lh + 7, width: 92, height: 17))
     }
 
-    private let pillFont = NSFont.systemFont(ofSize: 9, weight: .black)
+    private let pillFont = Theme.nsFont(.monoBold, 9)
 
     /// Same rule as `Dynamics.evaluate`: quiet for longer than `Dynamics.quietHold`.
     static func isQuiet(_ f: AudioFrame, _ now: Double) -> Bool {
@@ -203,7 +205,7 @@ final class BeatLightsNSView: DisplayLinkedView {
         let section: SongSection = recentDrop ? .drop : f.section
         let (label, color): (String, NSColor) = switch section {
         case .normal: ("GROOVE", MeterColors.green)
-        case .breakdown: ("BREAKDOWN", MeterColors.violet)
+        case .breakdown: ("BREAKDOWN", MeterColors.soft)
         case .buildup: ("BUILD-UP", MeterColors.amber)
         case .drop: ("DROP!", MeterColors.hot)
         }
@@ -224,7 +226,7 @@ final class BeatLightsNSView: DisplayLinkedView {
             let blink = recentDrop ? (0.55 + 0.45 * cos(dropAge * .pi * 2 * f.clock.bpm / 60)) : 0.8
             ctx.setFillColor(color.withAlphaComponent(CGFloat(blink)).cgColor)
             ctx.fill(rect)
-            textColor = .white
+            textColor = MeterColors.onAccent
         default:
             break
         }
@@ -244,14 +246,10 @@ final class TempoReadoutNSView: DisplayLinkedView {
     var bpmRange: (Double, Double) = (80, 160) { didSet { lastKey = "" } }
     override var maxFPS: Float { 30 }
     private var lastKey = ""
-    private let bpmFont: NSFont = {
-        let base = NSFont.monospacedDigitSystemFont(ofSize: 40, weight: .bold)
-        if let d = base.fontDescriptor.withDesign(.rounded) { return NSFont(descriptor: d, size: 40) ?? base }
-        return base
-    }()
-    private let labelFont = NSFont.systemFont(ofSize: 10, weight: .heavy)
-    private let pctFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
-    private let captionFont = NSFont.systemFont(ofSize: 9.5, weight: .medium)
+    private let bpmFont = Theme.nsFont(.display, 42)
+    private let labelFont = Theme.nsFont(.monoBold, 10)
+    private let pctFont = Theme.nsFont(.mono, 10)
+    private let captionFont = Theme.nsFont(.mono, 9)
     private let lockImage = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Locked")
 
     private func bpmText(_ f: AudioFrame) -> String { f.hasTempo ? String(format: "%.1f", f.bpm) : "---.-" }
@@ -267,10 +265,15 @@ final class TempoReadoutNSView: DisplayLinkedView {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let f = frame0
         let text = bpmText(f)
-        let str = NSAttributedString(string: text, attributes: [.font: bpmFont, .foregroundColor: f.hasTempo ? MeterColors.text : MeterColors.faint])
-        let size = str.size()
-        str.draw(at: CGPoint(x: 0, y: 0))
-        drawText("BPM", at: CGPoint(x: size.width + 4, y: 26), font: labelFont, color: MeterColors.dim)
+        // Chakra Petch has proportional figures: give every digit the same cell so the readout doesn't jitter.
+        var x: CGFloat = 0
+        for ch in text {
+            let cell: CGFloat = ch == "." ? 11 : 26
+            let glyph = NSAttributedString(string: String(ch), attributes: [.font: bpmFont, .foregroundColor: f.hasTempo ? MeterColors.text : MeterColors.faint])
+            glyph.draw(at: CGPoint(x: x + (cell - glyph.size().width) / 2, y: -8))
+            x += cell
+        }
+        drawText("BPM", at: CGPoint(x: x + 5, y: 27), font: labelFont, color: MeterColors.accent)
         if f.locked, let lockImage {
             let tinted = NSImage(size: NSSize(width: 10, height: 11), flipped: false) { r in
                 lockImage.draw(in: r)
@@ -278,23 +281,23 @@ final class TempoReadoutNSView: DisplayLinkedView {
                 r.fill(using: .sourceAtop)
                 return true
             }
-            tinted.draw(in: CGRect(x: size.width + 6, y: 12, width: 10, height: 11))
+            tinted.draw(in: CGRect(x: x + 8, y: 11, width: 10, height: 11))
         }
         // Confidence bar
         let y: CGFloat = 52
         let barW = bounds.width - 40
         let c = CGFloat(min(max(f.confidence, 0), 1))
         ctx.setFillColor(MeterColors.well.cgColor)
-        ctx.addPath(CGPath(roundedRect: CGRect(x: 0, y: y, width: barW, height: 5), cornerWidth: 2.5, cornerHeight: 2.5, transform: nil))
+        ctx.addPath(CGPath(roundedRect: CGRect(x: 0, y: y, width: barW, height: 5), cornerWidth: 0, cornerHeight: 0, transform: nil))
         ctx.fillPath()
         let cc = f.confidence > 0.6 ? MeterColors.green : (f.confidence > 0.3 ? MeterColors.amber : MeterColors.red)
         if c > 0 {
             ctx.setFillColor(cc.cgColor)
-            ctx.addPath(CGPath(roundedRect: CGRect(x: 0, y: y, width: max(5, barW * c), height: 5), cornerWidth: 2.5, cornerHeight: 2.5, transform: nil))
+            ctx.addPath(CGPath(roundedRect: CGRect(x: 0, y: y, width: max(5, barW * c), height: 5), cornerWidth: 0, cornerHeight: 0, transform: nil))
             ctx.fillPath()
         }
         drawText("\(Int((f.confidence * 100).rounded()))%", at: CGPoint(x: barW + 6, y: y - 4), font: pctFont, color: MeterColors.dim)
-        drawText("confidence · \(Int(bpmRange.0))–\(Int(bpmRange.1))", at: CGPoint(x: 0, y: y + 10), font: captionFont, color: MeterColors.faint)
+        drawText("CONFIDENCE · \(Int(bpmRange.0))–\(Int(bpmRange.1))", at: CGPoint(x: 0, y: y + 10), font: captionFont, color: MeterColors.faint)
     }
 }
 

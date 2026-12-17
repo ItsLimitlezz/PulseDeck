@@ -1,4 +1,10 @@
+<img src="docs/icon.png" width="112" alt="PulseDeck icon: the LIMITLEZZ ZZ mark over a spectrum">
+
 # PulseDeck
+
+**YOUR MUSIC. EVERY SCREEN. LOCKED IN.** — by LIMITLEZZ ·
+[Twitch](https://www.twitch.tv/its_limitlezz) · [Kick](https://kick.com/itslimitlezz) ·
+[Instagram](https://www.instagram.com/its_limitlezz) · [YouTube](https://www.youtube.com/@Its_limitlezz)
 
 A native macOS club visualizer / VJ app. PulseDeck plays your video clips and audio-reactive generators across any number of
 screens (landscape, vertical, rotated LED panels, multi-monitor walls), listens to what your Mac is playing, detects the BPM
@@ -6,6 +12,8 @@ and beat phase, and locks everything to it.
 
 Swift 6 · SwiftUI control surface · AppKit + Metal outputs · Core Audio process taps · no third-party dependencies.
 Requires **macOS 14.2+ on Apple Silicon**; building needs Xcode 16 or newer.
+
+![The control window: clip grid, tempo, preview and effects](docs/app.png)
 
 ![Ten of the built-in genre looks, each in landscape and portrait](docs/looks.jpg)
 
@@ -172,4 +180,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the internals.
 
 ## License
 
-[MIT](LICENSE)
+The code is [MIT](LICENSE). The LIMITLEZZ name, wordmark and ZZ mark (including the app icon) are LIMITLEZZ brand assets and
+are not covered by it: if you ship your own version, swap in your own (`Sources/PulseUI/Brand.swift`,
+`scripts/make-icon.swift`). The bundled fonts (Chakra Petch, Space Grotesk, Space Mono) are under the
+[SIL Open Font License](Resources/Fonts/OFL.txt).

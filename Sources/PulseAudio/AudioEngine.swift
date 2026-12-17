@@ -246,7 +246,7 @@ public final class AudioEngine: AudioEngineProtocol {
     private func noDataMessage() -> (String?, PrivacyPane?) {
         switch settings.source {
         case .processTap:
-            return ("The audio tap delivers no data. Check that the output device is working, or allow PulseDeck in \(PrivacyText.audioCapture).", .audioCapture)
+            return ("Press play on your music. If it is already playing, allow PulseDeck in \(PrivacyText.audioCapture).", .audioCapture)
         case .screenCapture:
             return ("ScreenCaptureKit delivers no audio. Is the source playing? Check \(PrivacyText.screenCapture).", .screenCapture)
         case .inputDevice:

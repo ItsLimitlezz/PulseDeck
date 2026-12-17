@@ -60,7 +60,7 @@ struct FXPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             PresetGrid(model: model)
             HStack {
-                Text("MASTER FX").font(.system(size: 11, weight: .heavy)).tracking(1.2).foregroundStyle(Theme.textDim)
+                Text("MASTER FX").font(Theme.display(13)).tracking(0.3).foregroundStyle(Theme.text)
                 Spacer()
                 Button(model.fxCollapsedGroups.count == FXGroup.allCases.count ? "Expand all" : "Collapse all") {
                     model.fxCollapsedGroups = model.fxCollapsedGroups.count == FXGroup.allCases.count
@@ -87,15 +87,15 @@ private struct PresetGrid: View {
         let q = model.fxPresetFilter.trimmingCharacters(in: .whitespaces).lowercased()
         let list = FXPreset.all.filter { q.isEmpty || $0.name.lowercased().contains(q) }
         Panel("FX presets", systemImage: "wand.and.stars") {
-            Text("\(list.count)/\(FXPreset.all.count)").font(.system(size: 10, weight: .semibold).monospacedDigit())
+            Text("\(list.count)/\(FXPreset.all.count)").font(Theme.ui(10, .semibold).monospacedDigit())
                 .foregroundStyle(Theme.textFaint)
         } content: {
             VStack(spacing: 8) {
                 HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.textFaint)
+                    Image(systemName: "magnifyingglass").font(Theme.ui(11, .bold)).foregroundStyle(Theme.textFaint)
                     TextField("Filter presets", text: $model.fxPresetFilter)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12))
+                        .font(Theme.ui(12))
                     if !model.fxPresetFilter.isEmpty {
                         Button { model.fxPresetFilter = "" } label: { Image(systemName: "xmark.circle.fill") }
                             .buttonStyle(.plain).foregroundStyle(Theme.textFaint)
@@ -115,7 +115,7 @@ private struct PresetGrid: View {
                 .frame(height: list.count > 12 ? 168 : nil)
                 .scrollIndicators(.automatic)
                 if list.isEmpty {
-                    Text("No preset matches “\(model.fxPresetFilter)”.").font(.system(size: 11)).foregroundStyle(Theme.textFaint)
+                    Text("No preset matches “\(model.fxPresetFilter)”.").font(Theme.ui(11)).foregroundStyle(Theme.textFaint)
                 }
             }
         }
@@ -130,12 +130,12 @@ private struct PresetButton: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                Text(preset.name).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
+                Text(preset.name).font(Theme.ui(11, .bold)).lineLimit(1).minimumScaleFactor(0.75)
                 IntensityBar(value: preset.intensity, onDark: !isActive)
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(ChipButtonStyle(color: Theme.violet, isOn: isActive, height: 34, fill: true))
+        .buttonStyle(ChipButtonStyle(color: Theme.soft, isOn: isActive, height: 34, fill: true))
         .help(String(format: "%@ — intensity %.0f%%", preset.name, preset.intensity * 100))
     }
 }
@@ -171,17 +171,17 @@ private struct FXGroupSection: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 7) {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .heavy))
+                    .font(Theme.ui(10, .heavy))
                     .foregroundStyle(Theme.textDim)
                     .rotationEffect(.degrees(collapsed ? 0 : 90))
-                Image(systemName: group.icon).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.accent)
-                Text(group.title.uppercased()).font(.system(size: 11, weight: .heavy)).tracking(1.1).foregroundStyle(Theme.text)
+                Image(systemName: group.icon).font(Theme.ui(11, .bold)).foregroundStyle(Theme.accent)
+                Text(group.title.uppercased()).font(Theme.display(12)).tracking(0.3).foregroundStyle(Theme.text)
                 if active {
-                    Circle().fill(Theme.hot).frame(width: 7, height: 7).shadow(color: Theme.hot, radius: 3)
+                    Circle().fill(Theme.hot).frame(width: 7, height: 7)
                         .help("Something in this group is active")
                 }
                 if collapsed && active {
-                    Text(summary).font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                    Text(summary).font(Theme.ui(10, .medium)).foregroundStyle(Theme.textFaint).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if active {
@@ -262,7 +262,7 @@ private struct FXGroupSection: View {
                          selection: model.binding(\.fx.invertEveryBeats), color: .white)
             if !model.show.safety.strobeLimiterEnabled && (model.show.fx.strobe != .off || model.show.fx.invertEveryBeats > 0) {
                 Label("Strobe limiter is OFF", systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.amber)
+                    .font(Theme.ui(11, .bold)).foregroundStyle(Theme.amber)
             }
         case .geometry:
             LabeledPills(label: "Kaleido", options: [(0, "Off"), (2, "2"), (3, "3"), (4, "4"), (6, "6"), (8, "8"), (12, "12"), (16, "16")],
@@ -272,14 +272,14 @@ private struct FXGroupSection: View {
                          selection: Binding(get: { model.show.fx.tile <= 1 ? 0 : model.show.fx.tile },
                                             set: { model.show.fx.tile = $0 }))
         case .stylize:
-            pair(s("Edge glow", \.fx.edgeGlow, color: Theme.violet), s("Bloom", \.fx.bloom, color: Theme.violet))
-            pair(s("Pixelate", \.fx.pixelate, color: Theme.violet), s("Posterize", \.fx.posterize, color: Theme.violet))
-            pair(s("Halftone", \.fx.halftone, color: Theme.violet), s("Pixel sort", \.fx.pixelSort, color: Theme.violet))
-            pair(s("VHS", \.fx.vhs, color: Theme.violet), s("Film grain", \.fx.filmGrain, color: Theme.violet))
+            pair(s("Edge glow", \.fx.edgeGlow, color: Theme.soft), s("Bloom", \.fx.bloom, color: Theme.soft))
+            pair(s("Pixelate", \.fx.pixelate, color: Theme.soft), s("Posterize", \.fx.posterize, color: Theme.soft))
+            pair(s("Halftone", \.fx.halftone, color: Theme.soft), s("Pixel sort", \.fx.pixelSort, color: Theme.soft))
+            pair(s("VHS", \.fx.vhs, color: Theme.soft), s("Film grain", \.fx.filmGrain, color: Theme.soft))
         case .colour:
             HStack(spacing: 8) {
                 HueShiftBar(value: model.binding(\.fx.hueShift))
-                s("Spin / bar", \.fx.hueSpinPerBar, color: Theme.violet, format: { String(format: "%.2f", $0) })
+                s("Spin / bar", \.fx.hueSpinPerBar, color: Theme.soft, format: { String(format: "%.2f", $0) })
             }
             pair(s("Desaturate", \.fx.desaturate, color: .white), s("Contrast", \.fx.contrast, color: .white))
             s("Duotone", \.fx.duotone, color: Theme.amber)
@@ -313,9 +313,9 @@ struct HueShiftBar: View {
                 RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.hueGradient).opacity(0.55)
                 Rectangle().fill(.white).frame(width: 2).offset(x: min(max(CGFloat(value) * w - 1, 0), w - 2))
                 HStack {
-                    Text("Hue shift").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                    Text("Hue shift").font(Theme.ui(11, .semibold)).foregroundStyle(.white)
                     Spacer()
-                    Text("\(Int((value * 360).rounded()))°").font(.system(size: 11, weight: .medium).monospacedDigit())
+                    Text("\(Int((value * 360).rounded()))°").font(Theme.ui(11, .medium).monospacedDigit())
                         .foregroundStyle(.white.opacity(0.85))
                 }
                 .padding(.horizontal, 8)

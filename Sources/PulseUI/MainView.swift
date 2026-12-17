@@ -10,38 +10,74 @@ public struct MainView: View {
     }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            TopBar(model: model)
-            AudioBanner(meter: model.meter)
-            GeometryReader { geo in
-                let rightWidth = min(max(geo.size.width * 0.29, 400), 600)
+        GeometryReader { geo in
+            let layout = ControlLayout(size: geo.size)
+            VStack(spacing: 0) {
+                TopBar(model: model, style: layout.topBar)
+                AudioBanner(meter: model.meter)
                 Group {
                     if model.stageEditorOpen {
                         StageEditorView(model: model)
+                    } else if layout.isStacked {
+                        // Tall and narrow (a portrait monitor): the grid gets the full width.
+                        GeometryReader { area in
+                            VStack(spacing: 10) {
+                                GridPanel(model: model, available: area.size)
+                                HStack(alignment: .top, spacing: 10) {
+                                    InspectorView(model: model, axis: .vertical)
+                                    RightColumn(model: model).frame(width: layout.rightWidth)
+                                }
+                            }
+                        }
                     } else {
                         HStack(alignment: .top, spacing: 10) {
                             CenterColumn(model: model)
-                            RightColumn(model: model)
-                                .frame(width: rightWidth)
+                            RightColumn(model: model).frame(width: layout.rightWidth)
                         }
                     }
                 }
                 .padding(10)
+                .frame(maxHeight: .infinity)
             }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
-        .background(Theme.background)
+        .background(GridStage().ignoresSafeArea())
+        .font(Theme.ui(13))
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
-        .frame(minWidth: 1280, minHeight: 800)
+        .frame(minWidth: ControlLayout.minimum.width, minHeight: ControlLayout.minimum.height)
         .navigationTitle(model.windowTitle)
-        .background(WindowReader { model.controlWindow = $0 })
+        .background(WindowReader { model.controlWindow = $0; Brand.dressWindow($0, model: model) })
         .onAppear { model.bootstrap() }
         .alert("PulseDeck", isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })) {
             Button("OK") { model.lastError = nil }
         } message: {
             Text(model.lastError ?? "")
         }
+    }
+}
+
+// MARK: - Responsive layout
+
+/// How the control surface arranges itself for a window size. Nothing is ever clipped: as the window narrows the top
+/// bar first drops the (decorative) spectrum and then wraps to a second row, the grid and panels shrink, and a
+/// portrait window puts the grid on top of the panels.
+struct ControlLayout: Equatable {
+    static let minimum = CGSize(width: 960, height: 680)
+
+    let size: CGSize
+
+    var isStacked: Bool { size.width < 1180 && size.height >= 1150 }
+
+    var topBar: TopBar.Style {
+        if size.width >= 1256 { return .full }
+        return size.width >= 1130 ? .noSpectrum : .twoRows
+    }
+
+    var rightWidth: CGFloat {
+        if isStacked { return max(352, (size.width - 30) * 0.46) }
+        return size.width < 1280 ? max(352, size.width * 0.3125) : min(max(size.width * 0.29, 400), 600)
     }
 }
 
@@ -52,27 +88,33 @@ private struct CenterColumn: View {
 
     var body: some View {
         GeometryReader { geo in
-            let headerWidth: CGFloat = geo.size.width > 1500 ? 184 : 156
-            let pad: CGFloat = 10
-            let sp = ClipGridView.spacing
-            let cellW = max(56, (geo.size.width - 2 * pad - headerWidth - sp * CGFloat(Show.columnCount)) / CGFloat(Show.columnCount))
-            // 16:9 cells, but never let the grid eat more than ~58% of the height.
-            let maxGridH = geo.size.height * 0.58
-            let maxCellH = (maxGridH - 2 * pad - 34 - sp * CGFloat(Show.layerCount)) / CGFloat(Show.layerCount)
-            let cellH = max(58, min(cellW * 9 / 16, maxCellH))
             VStack(spacing: 10) {
-                ClipGridView(model: model, headerWidth: headerWidth, cellSize: CGSize(width: cellW, height: cellH))
-                    .padding(pad)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.corner + 2, style: .continuous)
-                            .fill(Theme.panel)
-                            .shadow(color: .black.opacity(0.5), radius: 8, y: 3)
-                    )
-                    .overlay(RoundedRectangle(cornerRadius: Theme.corner + 2, style: .continuous).strokeBorder(Theme.stroke))
-                InspectorView(model: model)
+                GridPanel(model: model, available: geo.size)
+                InspectorView(model: model, axis: .horizontal)
                     .frame(maxHeight: .infinity)
             }
         }
+    }
+}
+
+/// The clip grid, with cells sized to fill `available`.
+private struct GridPanel: View {
+    let model: AppModel
+    let available: CGSize
+
+    var body: some View {
+        let headerWidth: CGFloat = available.width > 1500 ? 184 : (available.width > 760 ? 156 : 128)
+        let pad: CGFloat = available.width > 700 ? 10 : 8
+        let sp = ClipGridView.spacing
+        let cellW = max(40, (available.width - 2 * pad - headerWidth - sp * CGFloat(Show.columnCount)) / CGFloat(Show.columnCount))
+        // 16:9 cells, but never let the grid eat more than ~58% of the height.
+        let maxGridH = available.height * 0.58
+        let maxCellH = (maxGridH - 2 * pad - 34 - sp * CGFloat(Show.layerCount)) / CGFloat(Show.layerCount)
+        let cellH = max(50, min(max(cellW * 9 / 16, 58), maxCellH))
+        ClipGridView(model: model, headerWidth: headerWidth, cellSize: CGSize(width: cellW, height: cellH))
+            .padding(pad)
+            .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.panel))
+            .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.stroke))
     }
 }
 

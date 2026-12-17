@@ -9,6 +9,8 @@ Sources/
   PulseAudio/      Capture (process tap, SCK, input device, file, test beat), analysis, TempoTracker
   PulseRender/     Metal engine: clip decoders, generators, compositor, master FX, LED look, outputs/walls
   PulseUI/         SwiftUI control surface + AppModel (state store, persistence, keyboard, autopilot)
+                   Theme.swift = colours and type · Brand.swift = logo, title bar, About · ControlLayout (MainView.swift) =
+                   how the window reflows, down to 960×680
   PulseDeck/       @main app: wires AudioEngine + RenderEngine into AppModel, self-test flags
 Tests/
   PulseAudioTests/ TempoTracker XCTest (synthetic onset envelopes)

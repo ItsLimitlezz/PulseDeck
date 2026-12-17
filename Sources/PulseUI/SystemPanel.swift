@@ -22,17 +22,17 @@ struct SystemPanel: View {
                     let bpm = model.audio.frames.latest().bpm
                     let limited = Playback.limitedFlashesPerBeat(requested: 4, bpm: bpm, safety: safety)
                     Text("Applies to strobe FX, light strobes/blinders/chases, invert, colour flash, drop hits and FLASH. At \(Int(bpm.rounded())) BPM a 1/16 strobe runs at \(rateText(limited)).")
-                        .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                     if !safety.strobeLimiterEnabled {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.black)
                             Text("Limiter disabled. Fast flashing can trigger seizures in people with photosensitive epilepsy. Keep flashes at or below 3 per second when an audience is present.")
-                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.black)
+                                .font(Theme.ui(11, .semibold)).foregroundStyle(.black)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(9)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Theme.amber))
+                        .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.amber))
                     }
                 }
             }
@@ -65,10 +65,10 @@ struct QuietToggles: View {
             ChipToggle(title: "Black out in the silent gap before a drop", isOn: model.binding(\.dynamics.blackoutGaps),
                        color: Theme.hot, systemImage: "moon.fill")
             ChipToggle(title: "Fade to black when the music stops", isOn: model.binding(\.dynamics.blackoutOnSilence),
-                       color: Theme.violet, systemImage: "pause.circle.fill")
+                       color: Theme.soft, systemImage: "pause.circle.fill")
             if !d.enabled {
                 Text("Song dynamics is off (Safety tab) — turn it on for these to work.")
-                    .font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.amber)
+                    .font(Theme.ui(10.5, .medium)).foregroundStyle(Theme.amber)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -86,13 +86,13 @@ private struct DynamicsPanel: View {
         } content: {
             VStack(alignment: .leading, spacing: 8) {
                 Text("PulseDeck hears breakdowns, build-ups and drops and reacts: calm in the breakdown, rising tension, a hit on the drop.")
-                    .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                    .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                     .fixedSize(horizontal: false, vertical: true)
                 Group {
                     ChipToggle(title: "Stop FX in breakdowns & before drops", isOn: model.binding(\.dynamics.quietFX),
-                               color: Theme.violet, systemImage: "moon.zzz")
+                               color: Theme.soft, systemImage: "moon.zzz")
                     BarSlider("Breakdown brightness", value: model.binding(\.dynamics.breakdownBrightness), range: 0.2...1,
-                              defaultValue: 0.65, color: Theme.violet, format: BarSlider.percent)
+                              defaultValue: 0.65, color: Theme.soft, format: BarSlider.percent)
                     ChipToggle(title: "Ramp up during build-ups", isOn: model.binding(\.dynamics.buildupRamp),
                                color: Theme.amber, systemImage: "chart.line.uptrend.xyaxis")
                     HStack(spacing: 6) {
@@ -116,7 +116,7 @@ private struct DynamicsPanel: View {
                     if d.dropStrobe && d.dropStrobeRate * model.audio.frames.latest().bpm / 60 > Double(model.show.safety.maxFlashesPerSecond)
                         && model.show.safety.strobeLimiterEnabled {
                         Text("At this BPM the strobe limiter slows the drop strobe to stay under \(model.show.safety.maxFlashesPerSecond) flashes/s.")
-                            .font(.system(size: 10.5)).foregroundStyle(Theme.textFaint)
+                            .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     QuietToggles(model: model)
@@ -124,7 +124,7 @@ private struct DynamicsPanel: View {
                                  selection: model.binding(\.dynamics.dropAction), color: Theme.hot, labelWidth: 58)
                     if model.show.autopilot.enabled && model.show.autopilot.changeOnDrop {
                         Text("Auto VJ is changing clips on drops — this setting is paused while it's on.")
-                            .font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.amber)
+                            .font(Theme.ui(10.5, .medium)).foregroundStyle(Theme.amber)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

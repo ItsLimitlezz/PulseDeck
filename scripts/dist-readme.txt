@@ -1,5 +1,8 @@
-PulseDeck — club visuals that lock to the beat of whatever your Mac is playing
+PULSEDECK // LIMITLEZZ
+YOUR MUSIC. EVERY SCREEN. LOCKED IN.
 ================================================================================
+
+Club visuals that lock to the beat of whatever your Mac is playing.
 
 NEEDS: a Mac with Apple Silicon (M1 or newer) and macOS 14.2 Sonoma or newer.
 
@@ -32,3 +35,6 @@ QUICK TOUR
 KEYS
   1–8 trigger columns · T tap tempo · F flash · B blackout · Space resync downbeat ·
   Delete remove the selected clip · Esc / ⌘. exit fullscreen · ⌃⌘F toggle fullscreen · ⇧⌘E stage editor
+
+FOLLOW
+  TWITCH /its_limitlezz · KICK /itslimitlezz · IG @its_limitlezz · YT @Its_limitlezz
