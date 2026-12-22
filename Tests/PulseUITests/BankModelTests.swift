@@ -232,6 +232,23 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertTrue(files.contains { $0.hasPrefix("MediaLibrary-unreadable") })
     }
 
+    func testShowFromBeforeBanksIsKeptOnce() throws {
+        let url = dir.appendingPathComponent("Autosave.pulsedeck"), copy = dir.appendingPathComponent("Autosave-before-banks.pulsedeck")
+        let new = try ShowFile.encode(Show.makeDefault())
+        try new.write(to: url)
+        ShowFile.keepCopyFromBeforeBanks(url, data: new)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path))
+
+        let old = Data(#"{"name":"Old"}"#.utf8)
+        try old.write(to: url)
+        ShowFile.keepCopyFromBeforeBanks(url, data: old)
+        XCTAssertEqual(try Data(contentsOf: copy), old)
+        let other = Data(#"{"name":"Other"}"#.utf8)
+        try other.write(to: url)
+        ShowFile.keepCopyFromBeforeBanks(url, data: other)
+        XCTAssertEqual(try Data(contentsOf: copy), old, "the first copy is never replaced")
+    }
+
     func testPlacingItemsFillsEmptyCellsOfTheBank() async {
         let (model, _) = makeModel(banks: 2)
         model.library.open(file)

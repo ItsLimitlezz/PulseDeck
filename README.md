@@ -2,13 +2,13 @@
 
 # PulseDeck
 
-**YOUR MUSIC. EVERY SCREEN. LOCKED IN.** — by LIMITLEZZ ·
+**Your music. Every screen. Locked in.** By LIMITLEZZ ·
 [Twitch](https://www.twitch.tv/its_limitlezz) · [Kick](https://kick.com/itslimitlezz) ·
 [Instagram](https://www.instagram.com/its_limitlezz) · [YouTube](https://www.youtube.com/@Its_limitlezz)
 
 A native macOS club visualizer / VJ app. PulseDeck plays your video clips and audio-reactive generators across any number of
-screens (landscape, vertical, rotated LED panels, multi-monitor walls), listens to what your Mac is playing, detects the BPM
-and beat phase, and locks everything to it.
+screens (landscape, vertical, rotated LED panels, multi-monitor walls, projectors on real objects), listens to what your Mac is
+playing or to the music in the room, detects the BPM and beat phase, and locks everything to it.
 
 Swift 6 · SwiftUI control surface · AppKit + Metal outputs · Core Audio process taps · no third-party dependencies.
 Requires **macOS 14.2+ on Apple Silicon**; building needs Xcode 16 or newer.
@@ -79,8 +79,9 @@ a 2×1 wall) and writes PNG snapshots and a log to the folder. Generate the test
 |---|---|---|
 | **App audio tap** (default) | *System Audio Recording* | System Settings → Privacy & Security → **Screen & System Audio Recording** → *System Audio Recording Only* → enable **PulseDeck** |
 | **ScreenCaptureKit** | *Screen & System Audio Recording* | System Settings → Privacy & Security → **Screen & System Audio Recording** → enable **PulseDeck** (relaunch after granting) |
-| **Input device** | *Microphone* | System Settings → Privacy & Security → **Microphone** → enable **PulseDeck** |
+| **Microphone** / **Input device** | *Microphone* | System Settings → Privacy & Security → **Microphone** → enable **PulseDeck** |
 | Audio file / Test beat | none | — |
+| Phone companion, PRO DJ LINK (not audio sources) | *Local Network* | System Settings → Privacy & Security → **Local Network** → enable **PulseDeck** |
 
 macOS asks the first time you start a source. If you denied it, PulseDeck shows a banner with an **Open System Settings**
 button that jumps to the right pane. A denied process tap often just delivers silence, so PulseDeck also warns when the tap
@@ -88,8 +89,8 @@ has been silent for a few seconds.
 
 ## Audio routing options
 
-PulseDeck captures the audio your Mac is **already playing**, in parallel with your speakers or audio interface, instead of
-listening to a microphone. Pick a source in the top bar:
+By default PulseDeck captures the audio your Mac is **already playing**, in parallel with your speakers or audio interface.
+Pick a source in the top bar:
 
 1. **App audio tap (recommended)** — Core Audio process tap (`CATapDescription` + private aggregate device, macOS 14.2+).
    - *Spotify only*: taps `com.spotify.client` and its helper processes. Spotify keeps playing to your output normally; other apps
@@ -97,10 +98,18 @@ listening to a microphone. Pick a source in the top bar:
    - *All system audio*: everything the Mac plays, except PulseDeck itself.
 2. **ScreenCaptureKit** — fallback for when taps are unavailable. Captures Spotify's or the whole display's audio; video frames
    are discarded. Needs the Screen Recording permission.
-3. **Input device** — any Core Audio input: BlackHole / Loopback virtual devices, or an audio interface's inputs (useful if you're
+3. **Microphone** — follows the music in the room when there is no cable or app to listen to. The gain sets itself, or adjust
+   it by hand; the meter shows the level. Beat tracking copes with echo and crowd noise. It works best with a clear
+   kick drum (house, techno); in very echoey rooms, and with hip-hop, it can take longer or pick half or double tempo.
+4. **Input device** — any Core Audio input: BlackHole / Loopback virtual devices, or an audio interface's inputs (useful if you're
    playing from decks or a mixer into the interface). Choose the device in the picker.
-4. **Audio file** — plays a file through the default output and analyses it (handy for testing).
-5. **Test beat** — silent synthetic kick + offbeat hats at a chosen BPM, for checking tempo lock and visuals without music.
+5. **Audio file** — plays a file through the default output and analyses it (handy for testing).
+6. **Test beat** — silent synthetic kick + offbeat hats at a chosen BPM, for checking tempo lock and visuals without music.
+
+**PRO DJ LINK (experimental).** Under *Tempo* in the top bar PulseDeck can take the tempo and beat from CDJs and compatible
+players on the same network. It only listens and sends nothing; bands, kick and song sections still come from the audio source. It
+is built from community research and has not been tried on real players yet. It can't run while rekordbox is using the network
+on the same Mac, and controllers without a LINK port don't send anything to follow.
 
 How the tracker behaves: it needs ~3 s of audio for a first estimate and reaches full confidence within ~6–10 s on a 4/4
 track. In long breakdowns (no kick) confidence drops and the estimate can wander until the drop returns; press **LOCK** before
@@ -127,22 +136,31 @@ HEIC, TIFF) are supported too.
 
 ## Quick tour
 
-- **Clip grid** — 4 layers × 8 columns. Drag videos/images from Finder into cells, or right-click → *Add generator / Add light*.
+- **Clip grid** — banks of 8 columns, on 4 to 8 layers. Drag videos/images from Finder into cells, or right-click → *Add generator / Add light*.
   Click a cell to trigger it, click a column header to trigger the whole column. Remove a clip with right-click → **Remove clip**,
   the **Delete** key (removes the selected cell's clip), or the trash button next to *Trigger* in the clip panel. The top row is the top layer.
+- **Banks** — tabs above the grid, up to 32 per show. Flip between them without stopping what is playing: ⌘1–⌘9, or ⌘[ and ⌘].
+- **Library** — drop in a folder of videos and images, then search, tag and drag them onto the grid.
 - **Inspector** — clip speed, beat-jump, fit override, generator hues/speed/intensity, light parameters; layer opacity, blend
   mode, bypass/solo, audio modulation and auto-advance.
 - **FX** — zoom pulse, RGB split, kaleidoscope, mirror, hue shift/spin, strobe, invert, trails, glitch, pump, vignette,
   brightness, blackout, **FLASH** and presets.
 - **Screens** — add outputs (1080×1920 vertical, 4K, …), choose the display, fullscreen (Esc leaves it), rotation for sideways
-  LED panels, fit/pan/zoom crop, per-layer mask, **LED-wall look**, and **Wall** mode (one canvas across a grid of monitors with
+  LED panels, test patterns that show which screen is which, fit/pan/zoom crop, per-layer mask, **LED-wall look**, and **Wall** mode (one canvas across a grid of monitors with
   bezel compensation in mm).
 - **Stage** (Screens → *Stage editor*, ⇧⌘E) — map several screens onto ONE shared canvas so a single animation flows across
   them: e.g. a vertical 1080×1920 monitor on the left and a 2560×1440 one on the right become one 3640-px-wide stage. Click
   **Match macOS display arrangement** to lay the screens out exactly like System Settings → Displays, or **Side by side** /
   **Fit to screens**; then drag regions to move them, drag corners to resize (⇧ unlocks the aspect), use the round handle to
   rotate (⇧ = 15° steps), arrow keys to nudge. Each mapped screen still has its own output rotation and LED look. Pick
-  *Stage — all screens* in the preview to see the whole canvas with the screen outlines.
+  *Stage — all screens* in the preview to see the whole canvas with the screen outlines. **Match real-world size** lines screens
+  up by their physical size and the gaps between them, and each **venue** can keep its own saved layout.
+- **Projection mapping** (*Edit mapping…* on an output's card) — fit visuals onto real objects. Pull the corners into place, bend
+  the picture over curves, cut it to a shape with masks, put different layers on different surfaces, and blend overlapping
+  projectors.
+- **Phone companion** (Phone tab) — run the show from a phone on the same Wi-Fi: clips, looks, banks, effects, tap tempo, Auto VJ,
+  flash and blackout. Switch it on and scan the code; no app or internet needed. Only paired phones can control the show, but the
+  connection is not encrypted, so use a network you trust or your own hotspot.
 - **Looks** — one-click genre styles: Tech House (dark haze + minimal pulse), Techno (monochrome strobes/oscilloscope),
   House, Deep House, Dubstep (green/purple wobble + glitch), Drum & Bass, Trance, Synthwave, Hardstyle, Chill, plus monochrome **Industrial**, **Warehouse** (box tunnel + barcode + flipping crosses) and
   **Hypnotic** (moiré + op-art waves). The *Techno* generator menu has Dot Matrix, Wireframe, Slash Bars, Scribble Sphere,
@@ -185,29 +203,21 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the internals.
 
 ## Roadmap
 
-Planned, in no fixed order and with no dates:
+Done:
 
-- [ ] **Nicer installer.** A designed DMG window: LIMITLEZZ background, large icons and a clear drag-to-Applications layout.
-- [ ] **Microphone mode.** Follow the music in the room when there is no cable or app to listen to. The *Input device* source
-      already accepts any Mac input, the built-in mic included, but it isn't tuned for one. This adds a clear *Microphone*
-      option, input gain, and beat tracking that copes with room echo and crowd noise.
-- [ ] **Way more clips.** A show holds 32 clips today (4 layers × 8 columns). Add banks of columns you can flip between, more
-      layers, and a media library: drop in a whole folder of videos, then search, tag and drag them onto the grid.
-- [ ] **Better screen mapping.** Build on the Stage editor: test patterns that show which screen is which, screens matched by
-      real-world size and the gaps between them, and saved layouts for each venue.
+- [x] **Nicer installer.** A designed DMG window with a clear drag-to-Applications layout.
+- [x] **Microphone mode.** Follow the music in the room, with input gain and tracking that copes with echo and crowd noise.
+- [x] **Way more clips.** Banks, up to eight layers, and a searchable media library.
+- [x] **Better screen mapping.** Test patterns, real-world sizes and gaps, and saved layouts for each venue.
+- [x] **Projection mapping.** Corner pinning, curves, masks, separate surfaces and projector blending.
+- [x] **Phone companion.** Run the show from a paired phone on the same Wi-Fi.
 
 Exploring:
 
 - [ ] **Ableton Link.** Share tempo and beat with Ableton Live and the many other apps that support Link on the same network,
       so everything runs at one BPM. To settle first: Link is GPL or commercially licensed, and PulseDeck is MIT.
-- [ ] **PRO DJ LINK (Pioneer DJ / AlphaTheta).** Take BPM and beat position straight from CDJs and compatible gear over the
-      network, with no audio analysis needed. To settle first: there is no public spec, so it depends on community research
-      into the protocol and needs testing on real players.
-- [ ] **Projection mapping.** Fit visuals onto real objects and surfaces: pull each corner into place, bend the image over
-      curves, mask shapes, put different clips on different surfaces, and blend overlapping projectors into one picture.
-- [ ] **Phone companion app.** Run the show from your phone over the local network: trigger clips and looks, change effects,
-      tap tempo, switch Auto VJ, and hit flash or blackout from anywhere in the room. Phones pair with the Mac first, so
-      nobody else on the Wi-Fi can take over.
+- [ ] **PRO DJ LINK (Pioneer DJ / AlphaTheta).** In the app as an experimental, listen-only tempo source. Still to do: test it on
+      real players.
 
 Ideas and bug reports are welcome in [Issues](https://github.com/ItsLimitlezz/PulseDeck/issues).
 
@@ -215,5 +225,5 @@ Ideas and bug reports are welcome in [Issues](https://github.com/ItsLimitlezz/Pu
 
 The code is [MIT](LICENSE). The LIMITLEZZ name, wordmark and ZZ mark (including the app icon) are LIMITLEZZ brand assets and
 are not covered by it: if you ship your own version, swap in your own (`Sources/PulseUI/Brand.swift`,
-`scripts/make-icon.swift`). The bundled fonts (Chakra Petch, Space Grotesk, Space Mono) are under the
+`scripts/make-icon.swift`). The bundled font (Hanken Grotesk) is under the
 [SIL Open Font License](Resources/Fonts/OFL.txt).

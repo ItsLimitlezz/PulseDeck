@@ -1160,7 +1160,9 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         guard FileManager.default.fileExists(atPath: url.path) else { return Show.makeDefault() }
         do {
             let data = try Data(contentsOf: url)
-            return try ShowFile.decode(data)
+            let show = try ShowFile.decode(data)
+            ShowFile.keepCopyFromBeforeBanks(url, data: data)
+            return show
         } catch {
             let backup = ShowFile.backupUnreadable(url)
             autosaveRecoveryNote = "The autosaved show could not be read (\(error.localizedDescription)). "
@@ -1211,6 +1213,14 @@ public enum ShowFile {
     public static func writeAtomically(_ data: Data, to url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: url, options: .atomic)
+    }
+
+    /// A show saved before PulseDeck had banks: keeps the original once, because older versions
+    /// read only the first bank of what this version saves.
+    static func keepCopyFromBeforeBanks(_ url: URL, data: Data) {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["banks"] == nil else { return }
+        let name = url.deletingPathExtension().lastPathComponent + "-before-banks.\(url.pathExtension)"
+        try? FileManager.default.copyItem(at: url, to: url.deletingLastPathComponent().appendingPathComponent(name))
     }
 
     /// Copies an unreadable file aside so it is never silently overwritten.

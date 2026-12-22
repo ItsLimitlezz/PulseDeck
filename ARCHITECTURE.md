@@ -8,6 +8,7 @@ Sources/
   PulseCore/       Contracts: models (Show…), AudioFrame/BeatClock, engine protocols
   PulseAudio/      Capture (process tap, SCK, input device, file, test beat), analysis, TempoTracker
   PulseRender/     Metal engine: clip decoders, generators, compositor, master FX, LED look, outputs/walls
+  PulseRemote/     Phone companion: local HTTP + WebSocket server, pairing, the embedded phone page
   PulseUI/         SwiftUI control surface + AppModel (state store, persistence, keyboard, autopilot)
                    Theme.swift = colours and type · Brand.swift = logo, title bar, About · ControlLayout (MainView.swift) =
                    how the window reflows, down to 960×680
@@ -18,8 +19,8 @@ Tests/
 scripts/bundle.sh  builds PulseDeck.app (Info.plist, signing, stable bundle id com.pulsedeck.app)
 ```
 
-Module dependency graph: `PulseAudio`, `PulseRender`, `PulseUI` each depend **only on `PulseCore`** (and `CPulseAtomics`).
-They never import each other; the app target connects them through the protocols in `PulseCore/Interfaces.swift`.
+Module dependency graph: `PulseAudio`, `PulseRender` and `PulseRemote` each depend **only on `PulseCore`** (and
+`CPulseAtomics`); `PulseUI` also uses `PulseRemote`. The engines never import each other; the app target connects them through the protocols in `PulseCore/Interfaces.swift`.
 
 ## Data flow
 
@@ -56,7 +57,7 @@ Swift 6 strict concurrency: engine control classes are `@MainActor`; real-time/r
 with explicit synchronization documented at the declaration.
 
 ## Contracts (PulseCore)
-- `Show` (Codable JSON): 4 `Layer`s (index 0 = bottom) × 8 cells of `Clip?`, `FXSettings`, `[ScreenConfig]`, `AudioSettings`,
+- `Show` (Codable JSON): 4–8 `Layer`s (index 0 = bottom), each with 8 cells of `Clip?` per bank (`Banks.swift`, up to 32 banks), `FXSettings`, `[ScreenConfig]`, `AudioSettings`,
   `SafetySettings`, `AutopilotSettings`. Media is stored as `MediaRef` (path + bookmark).
 - Triggering: AppModel sets `layer.activeColumn`, increments `layer.triggerSerial`, stores `triggerBar`. The renderer restarts a
   clip whenever `(activeColumn, triggerSerial)` changes. Auto-advance is computed deterministically with
@@ -79,8 +80,21 @@ with explicit synchronization documented at the declaration.
 3. Master FX pass (one pass + ping-pong feedback texture for trails).
 4. Optional LED-wall post-process.
 5. Present: single screen → rotate into its drawable; wall → each tile window samples its sub-rect of the canvas.
+**Projection mapping**: an output with an active `ScreenConfig.projection` draws its surfaces straight into the drawable in place of
+the present pass (`EngineCore.projectionFrame`, `ProjectionRenderer`). Each surface is a spline mesh followed by a homography, sent as
+homogeneous clip positions so the picture keeps its perspective. Surfaces that show other layers get extra pictures from
+`CompositionRegistry`, keyed by framing owner and layer mask. `MappingAlignment` (outline, handles, test pattern) is live state and
+is never saved.
+
 All textures `.bgra8Unorm`, allocated once per resolution and reused. Shaders are compiled at runtime from Swift source strings
 (`device.makeLibrary(source:options:)`) because SwiftPM does not compile `.metal` files.
+
+## Phone companion
+`PulseRemote` serves one embedded page and a WebSocket on the local network; all network state lives on one serial queue. `PhoneAuth`
+handles pairing, sign-in and signed commands, `RemoteCommand` is the list of everything a phone may do, and `RemoteFlashGuard` keeps
+one strobe budget across all phones. `PhoneControl` (PulseUI) applies commands on the main actor and publishes state at up to 10 Hz
+with a 1 s heartbeat; layout generation numbers reject taps on a grid that has changed since. `Phones.json` (mode 0600) stores key
+hashes only. Traffic is not encrypted.
 
 ## App bundle & permissions
 `scripts/bundle.sh` → `build/PulseDeck.app`, bundle id `com.pulsedeck.app`, signed with the Apple Development identity if present
