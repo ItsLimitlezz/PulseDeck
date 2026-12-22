@@ -144,6 +144,7 @@ private struct RightColumn: View {
                     case .looks: LooksPanel(model: model)
                     case .autoVJ: AutoVJPanel(model: model)
                     case .screens: ScreensPanel(model: model)
+                    case .phone: PhonePanel(phone: model.phone)
                     case .system:
                         VStack(spacing: 10) {
                             SystemPanel(model: model)
