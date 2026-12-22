@@ -60,7 +60,11 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
             guard show != oldValue else { return }
             render.apply(show: show)
             if show.audio != oldValue.audio { audio.updateSettings(show.audio) }
-            if show.screens.map(\.id) != oldValue.screens.map(\.id) { reconcilePreviewScreen() }
+            if show.screens.map(\.id) != oldValue.screens.map(\.id) {
+                reconcilePreviewScreen()
+                testPattern.keep(show.screens.map(\.id))
+            }
+            if show.screens != oldValue.screens || show.stage != oldValue.stage { stageUndo = nil }
             if show.autopilot != oldValue.autopilot { autoVJSettingsChanged(from: oldValue.autopilot) }
             refreshPlayState()
             scheduleAutosave()
@@ -109,6 +113,20 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     /// Screen whose stage region is selected in the Stage editor.
     public var selectedStageScreenID: UUID?
     @ObservationIgnored private var previewBeforeStageEditor: UUID?
+
+    // Screen setup (see ScreenSetup.swift). None of this is part of the show.
+    /// Outputs showing the identification pattern.
+    public internal(set) var testPattern = TestPatternState() {
+        didSet { if testPattern != oldValue { render.setTestPattern(testPattern) } }
+    }
+    /// Saved venue layouts, sorted by name.
+    public internal(set) var venueLayouts: [VenueLayout] = []
+    /// The layout last applied or saved in this session.
+    public internal(set) var currentVenueID: UUID?
+    /// Result of the last "match real-world size" or layout change.
+    public internal(set) var stageNotice: StageNotice?
+    /// Screens and stage before that change; dropped as soon as either is edited again.
+    var stageUndo: StageSnapshot?
 
     /// 30 Hz meter state (separate observable).
     public let meter = MeterModel()
@@ -181,6 +199,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         refreshInputDevices()
 
         let restored = restoreAutosave()
+        loadVenueLayouts()
         // Restored trigger bars belong to a previous session's clock.
         var s = restored
         let bar = currentBar()
@@ -519,8 +538,9 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         if bounds.isNull { bounds = .zero }
         var x = bounds.maxX
         for s in screens where regions[s.id] == nil {
-            regions[s.id] = StageRegion(x: x, y: bounds.minY, width: Double(s.width), height: Double(s.height))
-            x += Double(s.width)
+            let r = StageLayout.defaultRegion(for: s, at: CGPoint(x: x, y: bounds.minY))
+            regions[s.id] = r
+            x += r.width
         }
         return regions
     }
@@ -551,8 +571,9 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
                 if let r = sc.stageRegion {
                     regions[sc.id] = r
                 } else {
-                    regions[sc.id] = StageLayout.defaultRegion(for: sc, at: CGPoint(x: right, y: 0))
-                    right += Double(sc.width)
+                    let r = StageLayout.defaultRegion(for: sc, at: CGPoint(x: right, y: 0))
+                    regions[sc.id] = r
+                    right += r.width
                 }
             }
         }
@@ -954,6 +975,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         var s = Show.makeDefault()
         s.audio = show.audio        // keep the audio routing of this machine
         s.safety = show.safety
+        resetScreenSetup()
         show = s
         documentURL = nil
         selectedCell = CellRef(layer: 0, column: 0)
@@ -975,6 +997,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         var s = try ShowFile.decode(data)
         let bar = currentBar()
         for i in s.layers.indices { s.layers[i].triggerBar = bar; s.layers[i].triggerSerial &+= 1 }
+        resetScreenSetup()
         show = s
         documentURL = url
         selectedCell = CellRef(layer: 0, column: 0)

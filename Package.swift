@@ -32,6 +32,8 @@ let package = Package(
 
         .testTarget(name: "PulseAudioTests", dependencies: ["PulseAudio", "PulseCore"]),
         .testTarget(name: "PulseCoreTests", dependencies: ["PulseCore"]),
+        .testTarget(name: "PulseRenderTests", dependencies: ["PulseRender", "PulseCore"]),
+        .testTarget(name: "PulseUITests", dependencies: ["PulseUI", "PulseCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

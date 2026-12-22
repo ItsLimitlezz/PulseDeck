@@ -172,6 +172,9 @@ public final class MockRenderEngine: RenderEngineProtocol {
 
     public func setPreviewScreen(_ id: UUID?) { previewScreenID = id }
 
+    public private(set) var testPattern = TestPatternState()
+    public func setTestPattern(_ state: TestPatternState) { testPattern = state }
+
     public func snapshot(screenID: UUID) -> CGImage? { nil }
 
     /// Simulates an event coming from an output window.
