@@ -66,13 +66,15 @@ public final class AudioEngine: AudioEngineProtocol {
             status.sourceName = c.sourceName
             c.start()
 
-        case .inputDevice:
-            let uid = settings.inputDeviceUID
+        case .inputDevice, .microphone:
+            let isMic = settings.source == .microphone
+            let uid = isMic ? settings.micDeviceUID ?? CA.builtInMicrophone().flatMap(CA.deviceUID) : settings.inputDeviceUID
+            let purpose = isMic ? "hear the music in the room" : "capture from an input device"
             Task { @MainActor [weak self] in
                 let granted = await Self.microphoneAccess()
                 guard let self, self.session == sid else { return }
                 guard granted else {
-                    self.fail("Microphone access is required to capture from an input device. Enable PulseDeck in \(PrivacyText.microphone).",
+                    self.fail("Microphone access is required to \(purpose). Enable PulseDeck in \(PrivacyText.microphone).",
                               pane: .microphone)
                     return
                 }
@@ -130,6 +132,7 @@ public final class AudioEngine: AudioEngineProtocol {
         switch new.source {
         case .processTap, .screenCapture: restart = restart || old.tapTarget != new.tapTarget
         case .inputDevice: restart = restart || old.inputDeviceUID != new.inputDeviceUID
+        case .microphone: restart = restart || old.micDeviceUID != new.micDeviceUID
         case .file: restart = restart || old.file?.path != new.file?.path
         case .testBeat: break
         }
@@ -179,6 +182,8 @@ public final class AudioEngine: AudioEngineProtocol {
     // MARK: Internals
 
     private func sendLiveSettings(_ s: AudioSettings) {
+        analysis.send(.profile(s.source == .microphone ? .room : .line))
+        analysis.send(.micGain(MicGain(manualDb: s.micGainDb, automatic: s.micAutoGain)))
         analysis.send(.bpmRange(s.bpmMin, s.bpmMax))
         analysis.send(.latencyMs(s.latencyMs))
         analysis.send(.sections(holdTempo: s.holdTempoInBreakdowns, sensitivity: Double(s.sectionSensitivity)))
@@ -283,6 +288,8 @@ public final class AudioEngine: AudioEngineProtocol {
             return ("ScreenCaptureKit delivers no audio. Is the source playing? Check \(PrivacyText.screenCapture).", .screenCapture)
         case .inputDevice:
             return ("The input device delivers no data. Check the device connection and \(PrivacyText.microphone).", .microphone)
+        case .microphone:
+            return ("The microphone delivers no data. Check that it is connected and \(PrivacyText.microphone).", .microphone)
         case .file, .testBeat:
             return ("No audio data is arriving.", nil)
         }
@@ -297,6 +304,8 @@ public final class AudioEngine: AudioEngineProtocol {
             return ("No audio from \(who) via ScreenCaptureKit — is it playing? If you denied access, enable PulseDeck in \(PrivacyText.screenCapture).", .screenCapture)
         case .inputDevice:
             return ("The input is silent — check the device, its input channels and \(PrivacyText.microphone).", .microphone)
+        case .microphone:
+            return ("The microphone is muted or switched off. Check its input volume in System Settings › Sound and \(PrivacyText.microphone).", .microphone)
         case .file:
             return ("The file is silent.", nil)
         case .testBeat:

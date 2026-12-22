@@ -39,7 +39,7 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>PulseDeck listens to the audio your Mac is playing (for example Spotify) to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>PulseDeck analyses an audio input (BlackHole, Loopback or your interface's inputs) to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
+	<string>PulseDeck listens to the music in the room through your microphone, or to an audio input you choose (an interface, BlackHole or Loopback), to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>PulseDeck uses your local network to connect phones you pair and to follow the beat of DJ players (PRO DJ LINK).</string>
 	<key>NSScreenCaptureUsageDescription</key>

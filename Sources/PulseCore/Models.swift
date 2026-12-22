@@ -739,13 +739,14 @@ public enum WallLayout {
 // MARK: - Audio settings
 
 public enum AudioSourceKind: String, Codable, CaseIterable, Sendable, Identifiable {
-    case processTap, screenCapture, inputDevice, file, testBeat
+    case processTap, screenCapture, inputDevice, microphone, file, testBeat
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
         case .processTap: "App audio tap"
         case .screenCapture: "ScreenCaptureKit"
         case .inputDevice: "Input device"
+        case .microphone: "Microphone"
         case .file: "Audio file"
         case .testBeat: "Test beat"
         }
@@ -770,6 +771,12 @@ public struct AudioSettings: Codable, Sendable, Equatable {
     public var tapTarget: TapTarget = .spotify
     /// CoreAudio device UID for .inputDevice.
     public var inputDeviceUID: String? = nil
+    /// CoreAudio device UID for .microphone (nil = the built-in mic, or the default input without one).
+    public var micDeviceUID: String? = nil
+    /// .microphone: let the gain follow the music level.
+    public var micAutoGain: Bool = true
+    /// .microphone: gain in dB when `micAutoGain` is off (−20...+40).
+    public var micGainDb: Double = 0
     /// File for .file.
     public var file: MediaRef? = nil
     /// BPM for .testBeat.
@@ -800,6 +807,9 @@ public struct AudioSettings: Codable, Sendable, Equatable {
         source = try c.decodeIfPresent(AudioSourceKind.self, forKey: .source) ?? d.source
         tapTarget = try c.decodeIfPresent(TapTarget.self, forKey: .tapTarget) ?? d.tapTarget
         inputDeviceUID = try c.decodeIfPresent(String.self, forKey: .inputDeviceUID)
+        micDeviceUID = try c.decodeIfPresent(String.self, forKey: .micDeviceUID)
+        micAutoGain = try c.decodeIfPresent(Bool.self, forKey: .micAutoGain) ?? d.micAutoGain
+        micGainDb = try c.decodeIfPresent(Double.self, forKey: .micGainDb) ?? d.micGainDb
         file = try c.decodeIfPresent(MediaRef.self, forKey: .file)
         testBPM = try c.decodeIfPresent(Double.self, forKey: .testBPM) ?? d.testBPM
         bpmMin = try c.decodeIfPresent(Double.self, forKey: .bpmMin) ?? d.bpmMin

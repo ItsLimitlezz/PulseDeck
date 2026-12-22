@@ -16,6 +16,8 @@ enum AnalysisCommand: Sendable {
     /// Selects / deselects an external tempo source.
     case externalEnabled(Bool)
     case external(TimingObservation)
+    case profile(AnalysisProfile)
+    case micGain(MicGain)
 }
 
 /// The per-hop analysis pipeline: onset detection, FFT bands/spectrum, kick
@@ -40,6 +42,13 @@ public final class HopAnalyzer: @unchecked Sendable {
     /// Minimum groove confidence for the breakdown tempo hold to engage.
     static let minHoldConfidence = 0.5
 
+    /// Microphone profile state; unused (and never touched) with the line profile.
+    private(set) var profile: AnalysisProfile = .line
+    private var roomOnset: RoomOnsetDetector
+    private(set) var ambience = RoomAmbience()
+    private(set) var mic = MicLevel()
+    private var gained = [Float](repeating: 0, count: HopAnalyzer.hopSize)
+
     private var kick: Float = 0
     private var kickPeak = 0.0
     private var lastLoudTime = -Double.infinity
@@ -53,6 +62,7 @@ public final class HopAnalyzer: @unchecked Sendable {
         tracker = TempoTracker(bpmRange: bpmRange)
         onset = OnsetDetector(sampleRate: sampleRate)
         spectral = SpectralAnalyzer(sampleRate: sampleRate)
+        roomOnset = RoomOnsetDetector(sampleRate: sampleRate)
     }
 
     /// Changes the sample rate (redesigns filters, keeps tempo state).
@@ -60,12 +70,18 @@ public final class HopAnalyzer: @unchecked Sendable {
         guard sr > 0, sr != sampleRate else { return }
         sampleRate = sr
         onset = OnsetDetector(sampleRate: sr)
+        roomOnset = RoomOnsetDetector(sampleRate: sr)
         spectral.configure(sampleRate: sr)
     }
 
     /// Clears DSP state and the tempo model (new input source).
     public func resetSignalState() {
         onset.reset()
+        roomOnset = RoomOnsetDetector(sampleRate: sampleRate)
+        ambience = RoomAmbience()
+        let gain = mic.gain
+        mic = MicLevel()
+        mic.gain = gain
         spectral.reset()
         kick = 0
         kickPeak = 0
@@ -107,6 +123,11 @@ public final class HopAnalyzer: @unchecked Sendable {
             holdTempoInBreakdowns = hold
             sections.sensitivity = sens
             if !hold { tracker.setHold(false) }
+        case .profile(let p):
+            guard p != profile else { return }
+            profile = p
+            tracker.setRoomProfile(p == .room)
+        case .micGain(let g): mic.gain = g
         }
     }
 
@@ -150,9 +171,9 @@ public final class HopAnalyzer: @unchecked Sendable {
     /// Processes one hop. `startTime` is the host time of the first sample.
     @discardableResult
     public func process(hop: UnsafeBufferPointer<Float>, startTime: Double) -> AudioFrame {
+        if profile == .room { return processRoom(hop: hop, startTime: startTime) }
         let count = hop.count
         let dt = Double(count) / sampleRate
-        let hopSeconds = dt
 
         let o = onset.process(hop)
         // Onset is timestamped with the host time of the hop's first sample.
@@ -174,6 +195,15 @@ public final class HopAnalyzer: @unchecked Sendable {
                                    levelEnergy: Double(ms) / Double(max(count, 1)),
                                    midHighOnset: o.midHighOnset,
                                    centroidHz: spectral.centroidHz)
+        updateSections(features)
+        updateKick(o.lowOnset, seconds: dt)
+        let out = frame(endTime: startTime + dt, onset: Float(o.onset), hop: hop)
+        kick *= Float(exp(-dt / 0.09))
+        return out
+    }
+
+    /// Song sections and the automatic tempo hold. `stopped`: no music in the room, freeze the tempo.
+    private func updateSections(_ features: HopFeatures, stopped: Bool = false) {
         sections.process(features, clock: activeClock(offset: tracker.offset), hasTempo: hasActiveTempo)
         if let n = sections.pendingDownbeat {
             sections.pendingDownbeat = nil
@@ -188,20 +218,79 @@ public final class HopAnalyzer: @unchecked Sendable {
         // during the groove before the breakdown (avoids freezing a 5:4 / octave flip).
         let wantHold = holdTempoInBreakdowns && sections.isQuietSection
         if !sections.isQuietSection { grooveConfidence = tracker.confidence }
-        if wantHold {
+        if stopped {
+            tracker.setHold(true)
+        } else if wantHold {
             if !tracker.isHeld && grooveConfidence >= Self.minHoldConfidence { tracker.setHold(true) }
         } else {
             tracker.setHold(false)
         }
+    }
 
-        // Kick envelope: gated low-band flux against a slowly decaying max.
-        kickPeak = max(o.lowOnset, kickPeak * exp(-hopSeconds / 4.0), 0.3)
-        if o.lowOnset > 0.15 * kickPeak {
-            kick = max(kick, Float(min(1, o.lowOnset / (0.6 * kickPeak))))
+    /// Kick envelope: gated low-band flux against a slowly decaying max.
+    private func updateKick(_ lowOnset: Double, seconds: Double) {
+        kickPeak = max(lowOnset, kickPeak * exp(-seconds / 4.0), 0.3)
+        if lowOnset > 0.15 * kickPeak {
+            kick = max(kick, Float(min(1, lowOnset / (0.6 * kickPeak))))
         }
-        let out = frame(endTime: startTime + dt, onset: Float(o.onset), hop: hop)
-        kick *= Float(exp(-hopSeconds / 0.09))
-        return out
+    }
+
+    // MARK: Microphone
+
+    /// One hop from a microphone. Onsets, sections and the ambience use the raw
+    /// signal; the gain only reaches the meter and the auto-gained envelopes.
+    private func processRoom(hop: UnsafeBufferPointer<Float>, startTime: Double) -> AudioFrame {
+        let dt = Double(hop.count) / sampleRate
+        let endTime = startTime + dt
+        updateExternal(now: endTime)
+        let o = roomOnset.process(hop, seconds: dt)
+        let wasKnown = ambience.isKnown
+        let started = ambience.process(lowHop: roomOnset.low.energy, midHop: roomOnset.mid.energy, fullHop: roomOnset.full,
+                                       lowFlux: o.lowOnset, time: startTime, seconds: dt, floor: mic.musicFloor)
+        // What the tracker heard in between was the crowd. (Without a known ambience it may
+        // have been this song: PulseDeck was started in the middle of it. Keep that.)
+        if started, wasKnown { tracker.forgetOnsets() }
+        let known = ambience.isKnown
+        let playing = ambience.state == .playing
+        let stopped = ambience.state == .stopped
+        let listening = playing || !known
+        mic.process(hop, fullPower: roomOnset.full, playing: ambience.isGroove, time: endTime, seconds: dt)
+
+        tracker.addOnset(listening ? o.onset : 0, kick: listening ? o.lowOnset : 0,
+                         at: startTime - RoomTuning.onsetDelayHops * dt)
+
+        if listening {
+            let g = mic.linear
+            if gained.count < hop.count { gained = .init(repeating: 0, count: hop.count) }
+            for i in 0..<hop.count { gained[i] = hop[i] * g }
+            gained.withUnsafeBufferPointer { spectral.process(UnsafeBufferPointer(rebasing: $0[0..<hop.count])) }
+        } else {
+            // Let the envelopes fall instead of following the crowd.
+            spectral.decay(Float(exp(-dt / 0.18)))
+        }
+
+        // The ambience is taken out, so a breakdown looks as quiet as it does on a cable.
+        let features = HopFeatures(time: startTime, duration: dt,
+                                   lowEnergy: playing ? max(0, roomOnset.low.energy - (known ? ambience.low : 0)) : 0,
+                                   lowOnset: playing ? o.lowOnset : 0,
+                                   levelEnergy: playing ? max(0, roomOnset.full - (known ? ambience.full : 0)) : 0,
+                                   midHighOnset: playing ? o.midHighOnset : 0,
+                                   centroidHz: spectral.centroidHz)
+        updateSections(features, stopped: stopped && known)
+        updateKick(playing ? o.lowOnset : 0, seconds: dt)
+
+        lastOnset = playing ? Float(o.onset) : 0
+        var f = baseFrame(endTime: endTime, onset: lastOnset)
+        f.hasSignal = !stopped
+        if playing, spectral.level >= Dynamics.loudLevel { loudLevelTime = endTime }
+        f.loudTime = loudLevelTime
+        f.inputPeakDb = Float(mic.peakDb)
+        f.inputGainDb = Float(mic.gainDb)
+        f.inputClipTime = mic.clipTime
+        fillSections(&f)
+        lastFrame = f
+        kick *= Float(exp(-dt / 0.09))
+        return f
     }
 
     private func frame(endTime: Double, onset o: Float, hop: UnsafeBufferPointer<Float>) -> AudioFrame {
@@ -212,23 +301,28 @@ public final class HopAnalyzer: @unchecked Sendable {
         if rms > 3e-4 { lastLoudTime = endTime }
         lastOnset = o
 
+        var f = baseFrame(endTime: endTime, onset: o)
+        f.hasSignal = endTime - lastLoudTime < 0.5
+        if spectral.level >= Dynamics.loudLevel { loudLevelTime = endTime }
+        f.loudTime = loudLevelTime
+        fillSections(&f)
+        lastFrame = f
+        return f
+    }
+
+    private func baseFrame(endTime: Double, onset o: Float) -> AudioFrame {
         var f = AudioFrame()
         f.time = endTime
         fillTempo(&f)
-        f.hasSignal = endTime - lastLoudTime < 0.5
         f.beat = f.clock.beat(at: endTime)
         f.bar = f.clock.bar(at: endTime)
         f.bass = spectral.bass
         f.mid = spectral.mid
         f.high = spectral.high
         f.level = spectral.level
-        if spectral.level >= Dynamics.loudLevel { loudLevelTime = endTime }
-        f.loudTime = loudLevelTime
         f.kick = kick
         f.onset = o
         f.spectrum = spectral.spectrum
-        fillSections(&f)
-        lastFrame = f
         return f
     }
 
@@ -249,6 +343,7 @@ public final class HopAnalyzer: @unchecked Sendable {
         var f = lastFrame
         fillTempo(&f)
         f.hasSignal = false
+        f.inputPeakDb = -120
         f.bass = spectral.bass
         f.mid = spectral.mid
         f.high = spectral.high

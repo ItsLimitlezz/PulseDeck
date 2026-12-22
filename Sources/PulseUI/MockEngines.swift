@@ -140,6 +140,10 @@ public final class MockAudioEngine: AudioEngineProtocol {
         f.buildup = simulatedBuildup
         f.lastDropTime = simulatedDropTime
         f.energy = f.level
+        if running, lastSettings.source == .microphone {
+            f.inputPeakDb = -24 + 14 * kick
+            f.inputGainDb = lastSettings.micAutoGain ? 12 : Float(lastSettings.micGainDb)
+        }
         frames.publish(f)
     }
 }
