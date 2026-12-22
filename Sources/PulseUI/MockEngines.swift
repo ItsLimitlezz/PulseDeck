@@ -193,6 +193,9 @@ public final class MockRenderEngine: RenderEngineProtocol {
 
 /// A gradient placeholder that looks like "content" in screenshots.
 final class MockPreviewView: NSView {
+    /// A picture to show in place of the gradient.
+    static var picture: CGImage?
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
@@ -203,6 +206,12 @@ final class MockPreviewView: NSView {
         g.startPoint = CGPoint(x: 0, y: 1)
         g.endPoint = CGPoint(x: 1, y: 0)
         layer = g
+        if let picture = Self.picture {
+            g.colors = nil
+            g.contents = picture
+            g.contentsGravity = .resizeAspectFill
+            g.masksToBounds = true
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

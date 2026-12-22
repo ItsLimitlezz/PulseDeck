@@ -10,6 +10,7 @@ import PulseCore
 ///
 ///     PULSEDECK_RENDER_DIR=build/renders swift test --filter RenderHarness
 ///
+/// `PULSEDECK_RENDER_PREVIEW=picture.png` puts a picture in the preview and plays Dubstep, for the README screenshot.
 /// `PULSEDECK_RENDER_ONLY=screens` draws only the scenes whose name contains that text.
 @MainActor
 final class RenderHarness: XCTestCase {
@@ -25,6 +26,8 @@ final class RenderHarness: XCTestCase {
         _ = NSApplication.shared   // views read NSApp
         out = URL(fileURLWithPath: path)
         only = env["PULSEDECK_RENDER_ONLY"] ?? ""
+        let picture = env["PULSEDECK_RENDER_PREVIEW"].flatMap { NSImage(contentsOfFile: $0)?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
+        MockPreviewView.picture = picture
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let fonts = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/Fonts")
@@ -52,6 +55,10 @@ final class RenderHarness: XCTestCase {
         // The main window: a playing clip selected, then an empty cell.
         model.select(CellRef(layer: 0, bank: 0, slot: 1))
         try await shoot(model, "01-main", [Self.wide, Self.laptop, Self.small, Self.portrait])
+        if picture != nil {
+            model.triggerColumn(bank: 0, slot: 5)
+            model.select(CellRef(layer: 0, bank: 0, slot: 5))
+        }
         try await shoot(model, "02-title-bar", [Self.laptop], chrome: true)
         model.setCell(layer: 2, column: 6, clip: nil)
         model.select(CellRef(layer: 2, bank: 0, slot: 6))
