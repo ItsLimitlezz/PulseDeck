@@ -28,11 +28,17 @@ private struct ClipInspector: View {
     var body: some View {
         let ref = model.selectedCell
         let clip = ref.flatMap { model.clip(at: $0) }
-        Panel(clip.map { "Clip · \($0.name)" } ?? "Clip", systemImage: "square.on.square") {
+        let live = ref.map { r in
+            clip != nil && model.play.effectiveColumns.indices.contains(r.layer) && model.play.effectiveColumns[r.layer] == r.column
+        } ?? false
+        // The title block takes the selection's colour, and turns magenta while the clip is playing.
+        Panel(clip.map { CellView.shortName($0) } ?? (ref == nil ? "Clip" : "Empty cell"), systemImage: "square.on.square",
+              tone: ref == nil ? .plain : (live ? .hot : .accent)) {
             if let ref {
-                Text("L\(ref.layer + 1) · \(ref.column + 1)")
-                    .font(Theme.ui(10, .bold).monospacedDigit())
-                    .foregroundStyle(Theme.textFaint)
+                Text((live ? "Playing, layer " : "Layer ") + "\(ref.layer + 1), column \(ref.column + 1)")
+                    .font(Theme.label)
+                    .foregroundStyle(Theme.onAccent)
+                    .lineLimit(1)
             }
         } content: {
             if let ref, let clip {
@@ -56,7 +62,7 @@ private struct ClipInspector: View {
 
     private var placeholder: some View {
         Text("Select a cell to edit it.")
-            .font(Theme.ui(12)).foregroundStyle(Theme.textFaint)
+            .font(Theme.ui(12)).foregroundStyle(Theme.textDim)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -67,15 +73,15 @@ private struct EmptyCellEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Empty cell — drop videos or images from Finder, or add a generator:")
-                .font(Theme.ui(12)).foregroundStyle(Theme.textDim)
+            Text("Drop videos or images from Finder, or add a generator.")
+                .font(Theme.ui(12)).foregroundStyle(Theme.textBody)
                 .fixedSize(horizontal: false, vertical: true)
             SubHeader(title: "Visual generators")
             chips(GeneratorKind.classicVisuals, color: Theme.accent)
             SubHeader(title: "Genre generators")
-            chips(GeneratorKind.genre, color: Theme.soft)
-            SubHeader(title: "Techno (monochrome)")
-            chips(GeneratorKind.techno, color: .white)
+            chips(GeneratorKind.genre, color: Theme.hot)
+            SubHeader(title: "Techno, monochrome")
+            chips(GeneratorKind.techno, color: Theme.text)
             SubHeader(title: "Lights")
             chips(GeneratorKind.lights, color: Theme.amber)
             Button { model.chooseMediaFiles(for: ref) } label: { Label("Add video or image…", systemImage: "film") }
@@ -85,18 +91,23 @@ private struct EmptyCellEditor: View {
     }
 
     private func chips(_ kinds: [GeneratorKind], color: Color) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], alignment: .leading, spacing: 6) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 6)], alignment: .leading, spacing: 6) {
             ForEach(kinds) { g in
                 Button {
                     model.setCell(layer: ref.layer, column: ref.column, clip: .generator(g))
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: g.symbolName).foregroundStyle(color)
-                        Text(g.displayName).lineLimit(1).minimumScaleFactor(0.75)
+                    HStack(spacing: 8) {
+                        Image(systemName: g.symbolName)
+                            .foregroundStyle(Theme.onAccent)
+                            .frame(width: 26, height: 26)
+                            .background(color)
+                        Text(g.displayName).lineLimit(1).minimumScaleFactor(0.8)
                         Spacer(minLength: 0)
                     }
+                    .padding(.leading, -9)
                 }
                 .buttonStyle(ChipButtonStyle(fill: true))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
                 .help(g.blurb)
             }
         }
@@ -109,28 +120,27 @@ private struct ClipEditor: View {
     let clip: Clip
 
     var body: some View {
-        let isLight = clip.content.generator?.isLight == true
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 ClipThumbnail(clip: clip)
-                    .frame(width: 80, height: 45)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner))
+                    .frame(width: 88, height: 50)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     TextField("Name", text: model.clipBinding(ref, \.name, fallback: ""))
                         .darkField()
                     Text(kindLabel)
-                        .font(Theme.ui(10.5, .semibold))
-                        .foregroundStyle(isLight ? Theme.amber : Theme.textDim)
+                        .font(Theme.ui(11, .medium))
+                        .foregroundStyle(Theme.textDim)
                         .lineLimit(1).truncationMode(.middle)
                 }
                 Button { model.triggerCell(layer: ref.layer, column: ref.column) } label: {
                     Label("Trigger", systemImage: "play.fill")
                 }
-                .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, height: 28))
+                .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, height: 26))
                 Button { model.setCell(layer: ref.layer, column: ref.column, clip: nil) } label: {
                     Image(systemName: "trash")
                 }
-                .buttonStyle(ChipButtonStyle(color: Theme.hot, isOn: false, height: 28))
+                .buttonStyle(ChipButtonStyle(height: 26))
                 .help("Remove this clip from the cell (Delete key)")
             }
 
@@ -161,9 +171,9 @@ private struct ClipEditor: View {
 
     private var kindLabel: String {
         switch clip.content {
-        case .video(let m): "Video · \(m.path)"
-        case .image(let m): "Image · \(m.path)"
-        case .generator(let g): g.isLight ? "Light fixture · \(g.displayName)" : "Generator · \(g.displayName)"
+        case .video(let m): "Video, \(m.path)"
+        case .image(let m): "Image, \(m.path)"
+        case .generator(let g): g.isLight ? "Light fixture, \(g.displayName)" : "Generator, \(g.displayName)"
         }
     }
 
@@ -174,7 +184,7 @@ private struct ClipEditor: View {
             BarSlider("Speed", value: model.clipBinding(ref, \.speed, fallback: 1), range: 0.1...4, defaultValue: 1,
                       format: { String(format: "%.2f×", $0) })
             LabeledPills(label: "Beat jump", options: Self.beatJumps, selection: model.clipBinding(ref, \.beatJumpBeats, fallback: 0),
-                         color: Theme.hot)
+                         color: Theme.hot, off: 0)
         }
         LabeledPills(label: "Fit", options: [(FitMode?.none, "Screen")] + FitMode.allCases.map { (Optional($0), $0.rawValue.capitalized) },
                      selection: model.clipBinding(ref, \.fitOverride, fallback: nil))
@@ -184,8 +194,8 @@ private struct ClipEditor: View {
         SubHeader(title: g.isLight ? "Colour" : "Generator")
         let sat = model.show.layers.indices.contains(ref.layer) && model.show.layers[ref.layer].cells.indices.contains(ref.column)
             ? (model.show.layers[ref.layer].cells[ref.column]?.params.saturation ?? 1) : 1
-        HueBar(label: "HUE 1", hue: model.clipBinding(ref, \.params.hue1, fallback: 0), saturation: sat)
-        HueBar(label: "HUE 2", hue: model.clipBinding(ref, \.params.hue2, fallback: 0), saturation: sat)
+        HueBar(label: "Hue 1", hue: model.clipBinding(ref, \.params.hue1, fallback: 0), saturation: sat)
+        HueBar(label: "Hue 2", hue: model.clipBinding(ref, \.params.hue2, fallback: 0), saturation: sat)
         HStack(spacing: 8) {
             BarSlider("Speed", value: model.clipBinding(ref, \.params.speed, fallback: 1), range: 0...4, defaultValue: 1,
                       format: { String(format: "%.2f×", $0) })
@@ -193,8 +203,8 @@ private struct ClipEditor: View {
                       defaultValue: 1, format: BarSlider.percent)
         }
         BarSlider("Saturation", value: model.clipBinding(ref, \.params.saturation, fallback: 1), range: 0...1,
-                  defaultValue: 1, color: Theme.soft, format: { $0 < 0.01 ? "Mono" : BarSlider.percent($0) })
-        Text(g.blurb).font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
+                  defaultValue: 1, format: { $0 < 0.01 ? "Mono" : BarSlider.percent($0) })
+        Text(g.blurb).font(Theme.caption).foregroundStyle(Theme.textDim)
     }
 
     @ViewBuilder private var lightControls: some View {
@@ -202,17 +212,17 @@ private struct ClipEditor: View {
         BarSlider("Fixtures", value: Binding<Double>(
             get: { Double(clip.params.fixtures) },
             set: { model.clipBinding(ref, \.params.fixtures, fallback: 8).wrappedValue = Int($0.rounded()) }),
-            range: 1...32, defaultValue: 8, color: Theme.amber, format: { "\(Int($0.rounded()))" })
+            range: 1...32, defaultValue: 8, format: { "\(Int($0.rounded()))" })
         LabeledPills(label: "Orientation", options: [(true, "Vertical bars"), (false, "Horizontal bars")],
-                     selection: model.clipBinding(ref, \.params.verticalFixtures, fallback: true), color: Theme.amber)
+                     selection: model.clipBinding(ref, \.params.verticalFixtures, fallback: true))
         LabeledPills(label: "Chase", options: ChasePattern.allCases.map { ($0, $0.displayName) },
-                     selection: model.clipBinding(ref, \.params.chasePattern, fallback: .leftToRight), color: Theme.amber)
+                     selection: model.clipBinding(ref, \.params.chasePattern, fallback: .leftToRight))
         LabeledPills(label: "Strobe rate", options: LightStrobeRate.allCases.map { ($0, $0.displayName) },
-                     selection: model.clipBinding(ref, \.params.strobeRate, fallback: .quarter), color: Theme.amber)
+                     selection: model.clipBinding(ref, \.params.strobeRate, fallback: .quarter))
         LabeledPills(label: "Colour", options: [(true, "White"), (false, "Colour")],
-                     selection: model.clipBinding(ref, \.params.white, fallback: true), color: Theme.amber)
+                     selection: model.clipBinding(ref, \.params.white, fallback: true))
         LabeledPills(label: "Palette", options: [(0, "Fixed"), (1, "1 bar"), (2, "2"), (4, "4"), (8, "8"), (16, "16")],
-                     selection: model.clipBinding(ref, \.params.paletteBars, fallback: 4), color: Theme.amber)
+                     selection: model.clipBinding(ref, \.params.paletteBars, fallback: 4))
     }
 }
 
@@ -229,13 +239,13 @@ private struct LayerInspector: View {
             ChipToggle(title: "Solo", isOn: model.layerBinding(index, \.solo, fallback: false), color: Theme.amber,
                        systemImage: icons ? "headphones" : nil, minWidth: icons ? 80 : 0)
             Spacer(minLength: 0)
-            Button("Clear") { model.clearLayer(index) }.buttonStyle(ChipButtonStyle(color: Theme.hot))
+            Button("Clear") { model.clearLayer(index) }.buttonStyle(ChipButtonStyle())
         }
     }
 
     var body: some View {
         let layer = model.show.layers[min(max(index, 0), model.show.layers.count - 1)]
-        Panel("Layer \(index + 1)", systemImage: "square.3.layers.3d") {
+        Panel("Layer \(index + 1)", systemImage: "square.3.layers.3d", tone: .accent) {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 8) {
                     TextField("Layer name", text: model.layerBinding(index, \.name, fallback: ""))
@@ -260,17 +270,18 @@ private struct LayerInspector: View {
                         Spacer()
                     }
                     BarSlider("Amount", value: model.layerBinding(index, \.modAmount, fallback: 1), range: 0...1, defaultValue: 1,
-                              color: Theme.soft, format: BarSlider.percent)
+                              color: Theme.hot, format: BarSlider.percent)
                         .opacity(layer.modSource == .none ? 0.4 : 1)
                     SubHeader(title: "Auto-advance")
                     PillPicker(options: [(0, "Off"), (1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "16")],
-                               selection: model.layerBinding(index, \.autoAdvanceBars, fallback: 0), color: Theme.green)
+                               selection: model.layerBinding(index, \.autoAdvanceBars, fallback: 0), off: 0)
                     PillPicker(options: AdvanceMode.allCases.map { ($0, $0 == .next ? "Next" : "Random") },
-                               selection: model.layerBinding(index, \.advanceMode, fallback: .next), color: Theme.green)
+                               selection: model.layerBinding(index, \.advanceMode, fallback: .next))
                         .opacity(layer.autoAdvanceBars == 0 ? 0.4 : 1)
                     Text(layer.autoAdvanceBars == 0 ? "Plays the triggered clip until changed."
                          : "Steps to the \(layer.advanceMode == .next ? "next" : "a random") filled cell every \(layer.autoAdvanceBars) bar\(layer.autoAdvanceBars == 1 ? "" : "s").")
-                        .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
+                        .font(Theme.caption).foregroundStyle(Theme.textDim)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.trailing, 4)
             }
