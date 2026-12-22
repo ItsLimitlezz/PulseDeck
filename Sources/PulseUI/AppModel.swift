@@ -15,7 +15,7 @@ public struct CellRef: Hashable, Sendable {
 }
 
 public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
-    case fx, looks, library, autoVJ, screens, system
+    case fx, looks, library, autoVJ, screens, phone, system
     public var id: String { rawValue }
     public var title: String {
         switch self {
@@ -24,6 +24,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         case .library: "Library"
         case .autoVJ: "Auto VJ"
         case .screens: "Screens"
+        case .phone: "Phone"
         case .system: "Safety"
         }
     }
@@ -122,6 +123,9 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
 
     /// The media library (its own file, shared by every show).
     public let library = MediaLibrary()
+
+    /// Phones that run the show over the local network (off until switched on; not part of the show).
+    public let phone = PhoneControl()
 
     // Screen setup (see ScreenSetup.swift). None of this is part of the show.
     /// Outputs showing the identification pattern.
@@ -236,6 +240,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         render.setPreviewScreen(previewScreenID)
 
         library.open(autosaveURL.deletingLastPathComponent().appendingPathComponent("MediaLibrary.json"))
+        phone.open(autosaveURL.deletingLastPathComponent().appendingPathComponent("Phones.json"), model: self)
 
         if show.audio.autoStart { startAudio() }
         installKeyboardMonitor()
@@ -251,6 +256,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         keyMonitor = nil
         for o in observers { NotificationCenter.default.removeObserver(o) }
         observers.removeAll()
+        phone.shutdown()   // before the autosave, so a phone's blackout is not saved
         autosaveNow()
         library.saveNow()
     }
@@ -1001,7 +1007,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
             MainActor.assumeIsolated { self?.refreshDisplays() }
         })
         observers.append(nc.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.autosaveNow(); self?.library.saveNow() }
+            MainActor.assumeIsolated { self?.phone.shutdown(); self?.autosaveNow(); self?.library.saveNow() }
         })
     }
 

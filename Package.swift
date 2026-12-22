@@ -21,8 +21,11 @@ let package = Package(
         // Metal visual engine + output windows.
         .target(name: "PulseRender", dependencies: ["PulseCore"]),
 
+        // Phone companion: local web server, pairing and the page it serves.
+        .target(name: "PulseRemote", dependencies: ["PulseCore"]),
+
         // SwiftUI control surface + AppModel.
-        .target(name: "PulseUI", dependencies: ["PulseCore"]),
+        .target(name: "PulseUI", dependencies: ["PulseCore", "PulseRemote"]),
 
         // App entry point: wires the concrete engines into the UI.
         .executableTarget(
@@ -33,7 +36,8 @@ let package = Package(
         .testTarget(name: "PulseAudioTests", dependencies: ["PulseAudio", "PulseCore"]),
         .testTarget(name: "PulseCoreTests", dependencies: ["PulseCore"], resources: [.copy("Fixtures")]),
         .testTarget(name: "PulseRenderTests", dependencies: ["PulseRender", "PulseCore"]),
-        .testTarget(name: "PulseUITests", dependencies: ["PulseUI", "PulseCore"]),
+        .testTarget(name: "PulseRemoteTests", dependencies: ["PulseRemote", "PulseCore"]),
+        .testTarget(name: "PulseUITests", dependencies: ["PulseUI", "PulseCore", "PulseRemote"]),
     ],
     swiftLanguageModes: [.v6]
 )
