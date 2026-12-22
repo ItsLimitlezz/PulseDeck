@@ -15,7 +15,10 @@ import CoreGraphics
 
 public struct StageSettings: Codable, Sendable, Equatable {
     public var enabled: Bool = false
-    /// Canvas size in pixels (the renderer caps the longest side at 8192).
+    /// The renderer caps the canvas's longest side here.
+    public static let maxSide = 8192
+
+    /// Canvas size in pixels (longest side: see `maxSide`).
     public var width: Int = 3640
     public var height: Int = 1920
     /// Content placement on the canvas (same meaning as on a screen).
@@ -25,6 +28,10 @@ public struct StageSettings: Codable, Sendable, Equatable {
     public var zoom: Float = 1
     /// Which layers the stage shows.
     public var layerMask: [Bool] = Array(repeating: true, count: Show.layerCount)
+    /// Distance between neighbouring screens in mm, used by `RealWorldLayout`.
+    public var gapMM: Double = 0
+    /// Pairs whose gap differs from `gapMM`.
+    public var gaps: [StageGap] = []
 
     public init() {}
 
@@ -39,6 +46,8 @@ public struct StageSettings: Codable, Sendable, Equatable {
         panY = try c.decodeIfPresent(Float.self, forKey: .panY) ?? d.panY
         zoom = try c.decodeIfPresent(Float.self, forKey: .zoom) ?? d.zoom
         layerMask = try c.decodeIfPresent([Bool].self, forKey: .layerMask) ?? d.layerMask
+        gapMM = try c.decodeIfPresent(Double.self, forKey: .gapMM) ?? d.gapMM
+        gaps = try c.decodeIfPresent([StageGap].self, forKey: .gaps) ?? d.gaps
     }
 
     public var aspect: Double { Double(width) / Double(max(height, 1)) }
@@ -107,20 +116,22 @@ public enum StageLayout {
     }
 
     /// A region for `screen` at `origin`, sized to the screen's own pixel size
-    /// (1 screen pixel = 1 stage pixel), keeping its aspect.
+    /// (1 screen pixel = 1 stage pixel; the whole canvas for a wall), keeping its aspect.
     public static func defaultRegion(for screen: ScreenConfig, at origin: CGPoint) -> StageRegion {
-        StageRegion(x: origin.x, y: origin.y, width: Double(screen.width), height: Double(screen.height))
+        let size = screen.contentPixelSize
+        return StageRegion(x: origin.x, y: origin.y, width: Double(size.width), height: Double(size.height))
     }
 
     /// Places screens left-to-right, bottom-aligned, at native pixel size, and
     /// returns the stage size that fits them.
     public static func sideBySide(_ screens: [ScreenConfig], gap: Double = 0) -> (regions: [UUID: StageRegion], width: Int, height: Int) {
-        let maxH = screens.map { Double($0.height) }.max() ?? 1080
+        let maxH = screens.map { Double($0.contentPixelSize.height) }.max() ?? 1080
         var x = 0.0
         var out: [UUID: StageRegion] = [:]
         for s in screens {
-            out[s.id] = StageRegion(x: x, y: maxH - Double(s.height), width: Double(s.width), height: Double(s.height))
-            x += Double(s.width) + gap
+            let r = defaultRegion(for: s, at: CGPoint(x: x, y: maxH - Double(s.contentPixelSize.height)))
+            out[s.id] = r
+            x += r.width + gap
         }
         return (out, Int(max(1, x - gap).rounded()), Int(maxH.rounded()))
     }
@@ -158,9 +169,10 @@ public enum StageLayout {
         var x = bounds.width
         var h = bounds.height
         for s in unassigned {
-            regions[s.id] = StageRegion(x: x, y: 0, width: Double(s.width), height: Double(s.height))
-            x += Double(s.width)
-            h = max(h, Double(s.height))
+            let r = defaultRegion(for: s, at: CGPoint(x: x, y: 0))
+            regions[s.id] = r
+            x += r.width
+            h = max(h, r.height)
         }
         return (regions, Int(max(1, x).rounded()), Int(max(1, h).rounded()))
     }
