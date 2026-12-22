@@ -27,8 +27,12 @@ public final class RenderEngine: RenderEngineProtocol {
 
     /// Creates the engine. Throws `RenderEngineError` if there is no suitable Metal
     /// device or the shaders fail to compile (the error carries the MSL log).
-    public init(frames: AudioFrameBus) throws {
-        core = try EngineCore(frames: frames)
+    public convenience init(frames: AudioFrameBus) throws {
+        try self.init(core: EngineCore(frames: frames))
+    }
+
+    init(core: EngineCore) {
+        self.core = core
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -45,6 +49,7 @@ public final class RenderEngine: RenderEngineProtocol {
 
     public func apply(show newShow: Show) {
         let s = newShow.normalized()
+        let previous = show
         show = s
         core.state.setShow(s)
         let core = self.core
@@ -53,11 +58,13 @@ public final class RenderEngine: RenderEngineProtocol {
         core.registry.sync(ids: ids) { core.makeRenderer(id: $0) }
 
         // Start decoders for triggered videos right away (loading happens off-thread).
-        for (i, layer) in s.layers.enumerated() {
-            if let col = layer.activeColumn, col < layer.cells.count, let clip = layer.cells[col],
-               case .video(let ref) = clip.content {
-                core.media.prewarm(key: VideoKey(layer: i, clip: clip.id), ref: ref)
-            }
+        // Only on a new trigger: other edits must not keep decoders alive that nothing plays.
+        core.playheads.keep(Set(s.layers.map(\.id)))
+        for layer in s.layers {
+            guard let clip = layer.activeColumn.flatMap(layer.clip(at:)), case .video(let ref) = clip.content else { continue }
+            if let old = previous?.layers.first(where: { $0.id == layer.id }), old.triggerSerial == layer.triggerSerial,
+               old.activeColumn.flatMap(old.clip(at:))?.content == clip.content { continue }
+            core.media.prewarm(key: VideoKey(layer: layer.id, clip: clip.id), ref: ref)
         }
 
         // Outputs

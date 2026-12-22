@@ -181,8 +181,8 @@ public extension Show {
     /// clears the remaining layers' cells in that column, sets the used layers'
     /// blend/opacity/modulation, and stores the FX scene for the column.
     mutating func applyLook(_ look: GenreLook, toColumn column: Int) {
-        guard (0..<Show.columnCount).contains(column) else { return }
-        for i in 0..<Show.layerCount {
+        guard (0..<totalColumns).contains(column) else { return }
+        for i in layers.indices {
             if i < look.layers.count {
                 let l = look.layers[i]
                 var clip = l.clip
@@ -201,9 +201,9 @@ public extension Show {
         columnLooks[column] = look.name
     }
 
-    /// Fills columns 1…8 with the first eight Genre Looks (a ready-to-play bank).
-    mutating func applyGenreBank() {
-        for (c, look) in GenreLook.all.prefix(Show.columnCount).enumerated() {
+    /// Fills a bank's eight columns with the first eight Genre Looks (ready to play).
+    mutating func applyGenreBank(toBank bank: Int = 0) {
+        for (c, look) in zip(columns(inBank: bank), GenreLook.all) {
             applyLook(look, toColumn: c)
         }
     }
