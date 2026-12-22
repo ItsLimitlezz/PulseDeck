@@ -20,7 +20,7 @@ struct LibraryPanel: View {
 
     var body: some View {
         let library = model.library
-        Panel("Library", systemImage: "photo.on.rectangle.angled") {
+        Panel("Library", systemImage: "photo.on.rectangle.angled", tone: .accent) {
             HStack(spacing: 6) {
                 Button { model.chooseLibraryFiles() } label: { Label("Add…", systemImage: "folder.badge.plus") }
                     .buttonStyle(ChipButtonStyle(height: 22))
@@ -59,10 +59,13 @@ struct LibraryPanel: View {
 
     private var emptyState: some View {
         VStack(spacing: 6) {
-            Image(systemName: "folder").font(Theme.ui(22)).foregroundStyle(Theme.textFaint)
-            Text("Drop a folder of videos or images here").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.textDim)
+            Image(systemName: "folder").font(Theme.ui(22)).foregroundStyle(Theme.textDim)
+            Text("Drop a folder of videos or images here").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.text)
             Text("The library is shared by all your shows. Files stay where they are.")
-                .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint).multilineTextAlignment(.center)
+                .font(Theme.caption).foregroundStyle(Theme.textDim).multilineTextAlignment(.center)
+            Button { model.chooseLibraryFiles() } label: { Label("Add files or folders…", systemImage: "folder.badge.plus") }
+                .buttonStyle(ChipButtonStyle(isOn: true, height: 28))
+                .padding(.top, 6)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -80,7 +83,7 @@ struct LibraryPanel: View {
         }
         .overlay {
             if library.visible.isEmpty {
-                Text("Nothing matches").font(Theme.ui(12)).foregroundStyle(Theme.textFaint)
+                Text("Nothing matches").font(Theme.ui(12)).foregroundStyle(Theme.textDim)
             }
         }
     }
@@ -130,7 +133,7 @@ private struct LibraryStatus: View {
             if let n = library.scanCount {
                 ProgressView().controlSize(.mini)
                 Text("Scanning, \(n) found")
-                Button("Stop") { library.stopScan() }.buttonStyle(ChipButtonStyle(height: 18, fontSize: 10))
+                Button("Stop") { library.stopScan() }.buttonStyle(ChipButtonStyle(height: 20, fontSize: 11))
             } else {
                 Text(summary)
             }
@@ -139,10 +142,10 @@ private struct LibraryStatus: View {
                 Label("\(library.missing.count) missing", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.amber)
             }
         }
-        .font(Theme.ui(10.5).monospacedDigit())
+        .font(Theme.caption.monospacedDigit())
         .foregroundStyle(Theme.textDim)
         .lineLimit(1)
-        .frame(height: 18)
+        .frame(height: 20)
     }
 
     private var summary: String {
@@ -163,23 +166,28 @@ private struct LibraryTile: View {
 
     var body: some View {
         let library = model.library
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 0) {
             ClipArtwork(clip: item.clip, thumbnail: thumb)
                 .aspectRatio(16.0 / 9, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+                .clipped()
                 .overlay {
-                    if isMissing {
-                        Image(systemName: "exclamationmark.triangle.fill").font(Theme.ui(14)).foregroundStyle(Theme.amber)
-                            .accessibilityLabel("File missing")
-                    }
+                    if isMissing { Badge(text: "Missing", color: Theme.amber, systemImage: "exclamationmark.triangle.fill") }
                 }
-                .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-                    .strokeBorder(isSelected ? Theme.accent : Theme.stroke, lineWidth: isSelected ? 2 : 1))
-            Text(item.name).font(Theme.ui(10.5, .medium)).foregroundStyle(isMissing ? Theme.textFaint : Theme.text)
-                .lineLimit(1).truncationMode(.middle)
-            Text(item.tags.isEmpty ? item.folder : item.tags.joined(separator: ", "))
-                .font(Theme.ui(9.5)).foregroundStyle(Theme.textFaint).lineLimit(1)
+            // Selected: the caption is a cyan block.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(item.name).font(Theme.ui(11, isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Theme.onAccent : Theme.text)
+                    .truncationMode(.middle)
+                Text(item.tags.isEmpty ? item.folder : item.tags.joined(separator: ", "))
+                    .font(Theme.caption).foregroundStyle(isSelected ? Theme.onAccent : Theme.textDim)
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(isSelected ? Theme.accent : Theme.panelRaised)
         }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contentShape(Rectangle())
         .onTapGesture {
             NSApp.keyWindow?.makeFirstResponder(nil)

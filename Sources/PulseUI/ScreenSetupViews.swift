@@ -12,8 +12,8 @@ struct StageNoticeView: View {
             let color = notice.isWarning ? Theme.amber : Theme.green
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Image(systemName: notice.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(color)
-                    Text(notice.title).font(Theme.ui(12, .bold)).foregroundStyle(Theme.text)
+                    Image(systemName: notice.isWarning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").font(Theme.label)
+                    Text(notice.title).font(Theme.ui(12, .semibold))
                     Spacer(minLength: 4)
                     if model.canUndoStageChange {
                         Button("Undo") { model.undoStageChange() }.buttonStyle(ChipButtonStyle(height: 22))
@@ -22,14 +22,14 @@ struct StageNoticeView: View {
                         .buttonStyle(ChipButtonStyle(height: 22)).help("Dismiss")
                 }
                 ForEach(notice.lines, id: \.self) { line in
-                    Text(line).font(Theme.ui(11)).foregroundStyle(Theme.textDim)
+                    Text(line).font(Theme.ui(11, .medium))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.panel))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(color))
+            .foregroundStyle(Theme.onAccent)
+            .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(color))
         }
     }
 }
@@ -46,13 +46,11 @@ struct IdentifyAllButton: View {
             Button { model.setIdentifyAll(!on) } label: {
                 Label(on ? "Stop identifying" : "Identify screens", systemImage: "viewfinder").frame(maxWidth: .infinity)
             }
-            .buttonStyle(ChipButtonStyle(isOn: on, height: 28, fill: true))
+            .buttonStyle(ChipButtonStyle(color: Theme.amber, isOn: on, height: 28, fill: true))
             .help("Show each output's number, name, resolution and an alignment grid on the output itself (⇧⌘I)")
             if on {
-                Text(model.show.fx.blackout ? "The test pattern is on, but blackout keeps the outputs black."
-                                            : "The outputs show a test pattern instead of the visuals.")
-                    .font(Theme.ui(10.5)).foregroundStyle(Theme.amber)
-                    .fixedSize(horizontal: false, vertical: true)
+                NoticeBlock(text: model.show.fx.blackout ? "The test pattern is on, but blackout keeps the outputs black."
+                                                         : "The outputs show a test pattern instead of the visuals.")
             }
         }
     }
@@ -66,7 +64,7 @@ struct IdentifyButton: View {
     var body: some View {
         let on = model.testPattern.shows(screenID)
         Button { model.toggleIdentify(screenID: screenID) } label: { Image(systemName: "viewfinder") }
-            .buttonStyle(ChipButtonStyle(isOn: on, height: 24))
+            .buttonStyle(ChipButtonStyle(color: Theme.amber, isOn: on, height: 24))
             .help(on ? "Stop the test pattern on this output" : "Show the test pattern on this output only")
             .accessibilityLabel(on ? "Stop identifying" : "Identify")
     }
@@ -86,13 +84,13 @@ struct RealSizeFields: View {
             FieldRow(label: "Real size", labelWidth: labelWidth) {
                 if known?.source == .wall, let s = known?.size {
                     Text(verbatim: "\(Int(s.widthMM.rounded())) × \(Int(s.heightMM.rounded())) mm")
-                        .font(Theme.ui(12, .medium).monospacedDigit()).foregroundStyle(Theme.text)
+                        .font(Theme.ui(12, .medium)).foregroundStyle(Theme.text)
                     Spacer(minLength: 0)
                 } else {
                     side("Width", width: true, value: known?.size.widthMM)
-                    Text("×").foregroundStyle(Theme.textFaint)
+                    Text("×").foregroundStyle(Theme.textDim)
                     side("Height", width: false, value: known?.size.heightMM)
-                    Text("mm").font(Theme.ui(11)).foregroundStyle(Theme.textFaint)
+                    Text("mm").font(Theme.caption).foregroundStyle(Theme.textDim)
                     if known?.source == .entered {
                         Button { model.setPhysicalSize(screenID: screen.id, nil) } label: { Image(systemName: "arrow.uturn.backward") }
                             .buttonStyle(ChipButtonStyle(height: 24)).help("Forget this and use the size the display reports")
@@ -100,7 +98,7 @@ struct RealSizeFields: View {
                 }
             }
             Text(caption(known?.source))
-                .font(Theme.ui(10.5)).foregroundStyle(known == nil ? Theme.amber : Theme.textFaint)
+                .font(Theme.caption).foregroundStyle(known == nil ? Theme.amber : Theme.textDim)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -137,7 +135,7 @@ struct RealWorldPanel: View {
                     TextField("Gap", value: Binding<Double>(
                         get: { model.show.stage.gapMM },
                         set: { model.show.stage.gapMM = Self.clamped($0) }), format: Self.format).darkField()
-                    Text("mm between all screens").font(Theme.ui(11)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                    Text("mm between all screens").font(Theme.caption).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
                 if pairs.count > 1 || !model.show.stage.gaps.isEmpty {
                     ForEach(pairs, id: \.self) { pair in pairRow(pair.a, pair.b) }
@@ -146,7 +144,7 @@ struct RealWorldPanel: View {
                     .buttonStyle(ChipButtonStyle(height: 26, fill: true))
                     .disabled(items.isEmpty)
                 Text("Keeps the current order and alignment, and scales every screen so things keep their size from one to the next. Measure gaps from picture to picture; a negative gap is an overlap.")
-                    .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
+                    .font(Theme.caption).foregroundStyle(Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -163,7 +161,7 @@ struct RealWorldPanel: View {
     private func pairRow(_ a: UUID, _ b: UUID) -> some View {
         let own = model.show.stage.gaps.contains { $0.joins(a, b) }
         return HStack(spacing: 6) {
-            Text(verbatim: "\(label(a)) to \(label(b))").font(Theme.ui(11, .semibold)).foregroundStyle(own ? Theme.text : Theme.textDim)
+            Text(verbatim: "\(label(a)) to \(label(b))").font(Theme.ui(11, .semibold)).foregroundStyle(own ? Theme.text : Theme.textBody)
                 .lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 4)
             TextField("Gap", value: Binding<Double>(
@@ -172,7 +170,7 @@ struct RealWorldPanel: View {
                     guard v != model.show.stage.gap(between: a, and: b) else { return }
                     model.show.stage.setGap(between: a, and: b, mm: v)
                 }), format: Self.format).darkField().frame(width: 70)
-            Text("mm").font(Theme.ui(11)).foregroundStyle(Theme.textFaint)
+            Text("mm").font(Theme.caption).foregroundStyle(Theme.textDim)
             Button { model.show.stage.setGap(between: a, and: b, mm: nil) } label: { Image(systemName: "arrow.uturn.backward") }
                 .buttonStyle(ChipButtonStyle(height: 24)).help("Use the gap for all screens")
                 .disabled(!own).opacity(own ? 1 : 0.35)
@@ -202,7 +200,7 @@ struct VenueLayoutsPanel: View {
     }
 
     var body: some View {
-        Panel("Venue layouts", systemImage: "mappin.and.ellipse") {
+        Panel("Venue layouts", systemImage: "mappin.and.ellipse", tone: model.currentVenueID == nil ? .plain : .accent) {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(model.venueLayouts) { v in
                     if renaming == v.id { renameRow(v) } else { row(v) }
@@ -213,7 +211,7 @@ struct VenueLayoutsPanel: View {
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 Text("Remembers the stage and each output's position, display, rotation, fit, wall and real size. Works in every show.")
-                    .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
+                    .font(Theme.caption).foregroundStyle(Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -242,9 +240,12 @@ struct VenueLayoutsPanel: View {
         let current = model.currentVenueID == v.id
         return HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(v.name).font(Theme.ui(12, .bold)).foregroundStyle(current ? Theme.accent : Theme.text).lineLimit(1)
-                Text(verbatim: "\(v.screens.count) output\(v.screens.count == 1 ? "" : "s") · \(v.savedAt.formatted(date: .abbreviated, time: .omitted))")
-                    .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(v.name).font(Theme.ui(12, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
+                    if current { Badge(text: "In use") }
+                }
+                Text(verbatim: "\(v.screens.count) output\(v.screens.count == 1 ? "" : "s"), \(v.savedAt.formatted(date: .abbreviated, time: .omitted))")
+                    .font(Theme.caption).foregroundStyle(Theme.textDim).lineLimit(1)
             }
             Spacer(minLength: 4)
             Button("Apply") { model.applyVenueLayout(id: v.id) }.buttonStyle(ChipButtonStyle(height: 24))

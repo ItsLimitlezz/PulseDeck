@@ -6,8 +6,8 @@ import PulseCore
 /// The LIMITLEZZ design system, applied to a dense control surface used in the dark: neutral near-black ground,
 /// Hanken Grotesk in sentence case, and colour in whole solid blocks.
 ///
-/// - `accent` (cyan): the main action, the selection, active clips and columns, slider fills.
-/// - `hot` (magenta): live, the running tempo, beat one, drops, flash, the DJ side. It is also PulseDeck's own colour.
+/// - `accent` (cyan): what you choose. The main action, the selection, the triggered column, slider fills.
+/// - `hot` (magenta): what is happening. Playing clips, a live output, the running tempo, beat one, drops, flash, the DJ side. It is also PulseDeck's own colour.
 ///
 /// Both belong on every screen: if it looks black, white and gray, it is wrong.
 /// - `green`, `amber`, `red`: success, warning, danger. Always beside a word.
@@ -39,6 +39,8 @@ public enum Theme {
     static let accent = hex(0x39E7FF)         // cyan
     static let hot = hex(0xFF00B8)            // magenta, for fills
     static let hotText = hex(0xFF4FCB)        // magenta set as small text
+    /// What is on the screens right now: playing cells, their layer and their bank. Choosing things is `accent`.
+    static let playing = hot
     /// Neutral solid block: a selected "Off", or a control that is on but not worth a colour.
     static let soft = textBody
     static let green = hex(0x45C98A)          // success
@@ -483,6 +485,64 @@ struct LabeledPills<T: Hashable>: View {
                 .foregroundStyle(Theme.textDim)
                 .frame(width: labelWidth, alignment: .leading)
             PillPicker(options: options, selection: $selection, color: color, off: off)
+        }
+    }
+}
+
+// MARK: - Tabs
+
+/// One row of tabs, each as wide as its word plus an equal share of what is left, so seven of them stay full size
+/// in a 352 pt column.
+struct TabStrip<T: Hashable>: View {
+    let options: [(T, String)]
+    @Binding var selection: T
+    var height: CGFloat = 28
+
+    var body: some View {
+        SharedWidthRow(spacing: 2) {
+            ForEach(options, id: \.0) { option in
+                let on = option.0 == selection
+                Button { selection = option.0 } label: {
+                    Text(option.1)
+                        .font(Theme.ui(12, on ? .semibold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .padding(.horizontal, 5)
+                        .frame(maxWidth: .infinity, minHeight: height)
+                        .foregroundStyle(on ? Theme.onAccent : Theme.textBody)
+                        .background(RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous).fill(on ? Theme.accent : .clear))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(Theme.panel))
+    }
+}
+
+/// Lays its children side by side at their own widths and shares the spare (or missing) width equally.
+private struct SharedWidthRow: Layout {
+    var spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let natural = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(0, subviews.count - 1))
+        let width = proposal.width.map { $0.isFinite ? $0 : natural } ?? natural
+        return CGSize(width: width, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let natural = widths.reduce(0, +) + spacing * CGFloat(subviews.count - 1)
+        let extra = (bounds.width - natural) / CGFloat(subviews.count)
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths) {
+            let w = max(0, width + extra)
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: w, height: bounds.height))
+            x += w + spacing
         }
     }
 }

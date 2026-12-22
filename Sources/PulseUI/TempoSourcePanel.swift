@@ -2,17 +2,14 @@ import SwiftUI
 import PulseCore
 
 /// Where tempo and beat come from: audio analysis or (experimental) PRO DJ LINK players on the network.
+/// Opened from the status line under the audio source.
 struct TempoSourcePanel: View {
     let model: AppModel
 
     var body: some View {
         let external = model.show.audio.tempoSource != .audio
-        Panel("Tempo source", systemImage: "metronome") {
-            if external {
-                Text("Experimental")
-                    .font(Theme.ui(10.5, .semibold))
-                    .foregroundStyle(Theme.amber)
-            }
+        Panel("Tempo source", systemImage: "metronome", tone: .accent) {
+            if external { Text("Experimental").font(Theme.label).foregroundStyle(Theme.onAccent) }
         } content: {
             VStack(alignment: .leading, spacing: 8) {
                 PillPicker(options: [(TempoSourceKind.audio, "Audio"), (.proDJLink, "PRO DJ LINK (experimental)")],
@@ -29,8 +26,8 @@ struct TempoSourcePanel: View {
 
 @MainActor private func note(_ text: String) -> some View {
     Text(text)
-        .font(Theme.ui(10.5))
-        .foregroundStyle(Theme.textFaint)
+        .font(Theme.caption)
+        .foregroundStyle(Theme.textDim)
         .fixedSize(horizontal: false, vertical: true)
 }
 
@@ -41,16 +38,17 @@ private struct ProDJLinkDetail: View {
     var body: some View {
         let status = meter.tempoSource
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Circle().fill(status.color).frame(width: 7, height: 7)
-                Text(status.summary)
-                    .font(Theme.ui(11.5, .semibold))
-                    .foregroundStyle(Theme.text)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            // Magenta while a player drives the tempo; amber or red when it does not.
+            Text(status.summary)
+                .font(Theme.ui(12, .semibold))
+                .foregroundStyle(Theme.onAccent)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(status.color))
             if let message = status.message {
                 Text(message)
-                    .font(Theme.ui(10.5))
+                    .font(Theme.caption)
                     .foregroundStyle(status.failed ? Theme.amber : Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -92,24 +90,27 @@ private struct PlayerRow: View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(Theme.ui(11, .semibold))
-                .foregroundStyle(followed ? Theme.accent : Theme.textFaint)
+                .foregroundStyle(followed ? Theme.onAccent : Theme.textDim)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Theme.ui(11.5, .semibold)).foregroundStyle(Theme.text)
-                Text(player.name).font(Theme.ui(10)).foregroundStyle(Theme.textFaint)
+                Text(title).font(Theme.ui(12, .semibold)).foregroundStyle(followed ? Theme.onAccent : Theme.text)
+                Text(player.name).font(Theme.caption).foregroundStyle(followed ? Theme.onAccent : Theme.textDim)
             }
             .lineLimit(1)
             Spacer(minLength: 4)
-            Text(state).font(Theme.ui(10.5)).foregroundStyle(player.isPlaying ? Theme.green : Theme.textDim)
+            if player.role == .player {
+                Text(player.isPlaying ? "Playing" : "No beats").font(Theme.caption)
+                    .foregroundStyle(followed ? Theme.onAccent : (player.isPlaying ? Theme.text : Theme.textDim))
+                if player.onAir == true { Badge(text: "On air", color: followed ? Theme.hotText : Theme.hot, dot: true, inverted: followed) }
+            }
             Text(player.bpm.map { String(format: "%.2f", $0) } ?? "–")
                 .font(Theme.mono(11))
-                .foregroundStyle(player.isPlaying ? Theme.text : Theme.textFaint)
-                .frame(width: 52, alignment: .trailing)
+                .foregroundStyle(followed ? Theme.onAccent : (player.isPlaying ? Theme.text : Theme.textDim))
+                .frame(width: 48, alignment: .trailing)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.well))
-        .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(followed ? Theme.accent : Theme.stroke))
+        .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(followed ? Theme.accent : Theme.panelRaised))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(followed ? "\(title), followed" : title)
     }
@@ -129,22 +130,15 @@ private struct PlayerRow: View {
         case .other: "laptopcomputer"
         }
     }
-
-    private var state: String {
-        guard player.role == .player else { return "" }
-        var parts = [player.isPlaying ? "Playing" : "No beats"]
-        if player.onAir == true { parts.append("on air") }
-        return parts.joined(separator: ", ")
-    }
 }
 
 extension TempoSourceStatus {
     var color: Color {
         if failed { return Theme.red }
         switch clock {
-        case .following: return Theme.green
+        case .following: return Theme.hot
         case .holding, .locked, .searching: return Theme.amber
-        case .off: return Theme.textFaint
+        case .off: return Theme.soft
         }
     }
 
