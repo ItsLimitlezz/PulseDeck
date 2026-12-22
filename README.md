@@ -1,4 +1,4 @@
-<img src="docs/icon.png" width="112" alt="PulseDeck icon: the LIMITLEZZ ZZ mark over a spectrum">
+<img src="docs/icon.png" width="112" alt="PulseDeck icon: a cyan and a magenta light beam crossing">
 
 # PulseDeck
 
