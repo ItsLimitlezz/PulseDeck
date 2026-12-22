@@ -106,12 +106,17 @@ private struct GridPanel: View {
         let headerWidth: CGFloat = available.width > 1500 ? 184 : (available.width > 760 ? 156 : 128)
         let pad: CGFloat = available.width > 700 ? 10 : 8
         let sp = ClipGridView.spacing
-        let cellW = max(40, (available.width - 2 * pad - headerWidth - sp * CGFloat(Show.columnCount)) / CGFloat(Show.columnCount))
-        // 16:9 cells, but never let the grid eat more than ~58% of the height.
-        let maxGridH = available.height * 0.58
-        let maxCellH = (maxGridH - 2 * pad - 34 - sp * CGFloat(Show.layerCount)) / CGFloat(Show.layerCount)
-        let cellH = max(50, min(max(cellW * 9 / 16, 58), maxCellH))
-        ClipGridView(model: model, headerWidth: headerWidth, cellSize: CGSize(width: cellW, height: cellH))
+        let rows = CGFloat(model.show.layers.count), minCellH: CGFloat = 50
+        // 16:9 cells, but never let the grid eat more than ~58% of the height (a little more with extra layers).
+        let maxGridH = available.height * (rows > CGFloat(Show.layerCount) ? 0.64 : 0.58)
+        let above = 2 * pad + BankBar.height + ClipGridView.columnHeaderHeight + 2 * sp   // everything but the layer rows
+        let rowsH = max(maxGridH - above, CGFloat(Show.layerCount) * (minCellH + sp) - sp)
+        // Layers that would be too thin scroll instead; leave room for the scroll bar.
+        let scrolls = rows * (minCellH + sp) - sp > rowsH
+        let width = available.width - 2 * pad - headerWidth - (scrolls ? 12 : 0)
+        let cellW = max(40, (width - sp * CGFloat(Show.columnCount)) / CGFloat(Show.columnCount))
+        let cellH = max(minCellH, min(max(cellW * 9 / 16, 58), (rowsH + sp) / rows - sp))
+        ClipGridView(model: model, headerWidth: headerWidth, cellSize: CGSize(width: cellW, height: cellH), scrollHeight: scrolls ? rowsH : nil)
             .padding(pad)
             .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.panel))
             .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.stroke))
@@ -128,9 +133,13 @@ private struct RightColumn: View {
             PreviewPanel(model: model)
             MasterStrip(model: model)
             PillPicker(options: RightPanelTab.allCases.map { ($0, $0.title) }, selection: $model.rightTab, height: 28)
+            if model.rightTab == .library {
+                LibraryPanel(model: model)   // has its own scrolling grid under a fixed search field
+            } else {
             ScrollView(.vertical) {
                 Group {
                     switch model.rightTab {
+                    case .library: EmptyView()
                     case .fx: FXPanel(model: model)
                     case .looks: LooksPanel(model: model)
                     case .autoVJ: AutoVJPanel(model: model)
@@ -141,6 +150,7 @@ private struct RightColumn: View {
                 .padding(.bottom, 8)
             }
             .scrollIndicators(.automatic)
+            }
         }
     }
 }

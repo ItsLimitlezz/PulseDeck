@@ -30,7 +30,7 @@ private struct ClipInspector: View {
         let clip = ref.flatMap { model.clip(at: $0) }
         Panel(clip.map { "Clip · \($0.name)" } ?? "Clip", systemImage: "square.on.square") {
             if let ref {
-                Text("L\(ref.layer + 1) · \(ref.column + 1)")
+                Text((model.show.banks.count > 1 ? "\(model.show.banks[model.show.visibleBank].name) · " : "") + "L\(ref.layer + 1) · \(ref.slot + 1)")
                     .font(Theme.ui(10, .bold).monospacedDigit())
                     .foregroundStyle(Theme.textFaint)
             }

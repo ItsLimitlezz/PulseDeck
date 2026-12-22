@@ -3,13 +3,16 @@ import AppKit
 import UniformTypeIdentifiers
 import PulseCore
 
-/// 4 layers × 8 columns. The top layer (highest index) is drawn on the top row.
+/// The visible bank: every layer × 8 columns. The top layer (highest index) is drawn on the top row.
 struct ClipGridView: View {
     let model: AppModel
     var headerWidth: CGFloat = 156
     var cellSize: CGSize
+    /// Height for the layer rows when they don't all fit; they scroll under the column headers.
+    var scrollHeight: CGFloat?
 
     static let spacing: CGFloat = 6
+    static let columnHeaderHeight: CGFloat = ColumnHeader.height
 
     var body: some View {
         let effective = model.play.effectiveColumns
@@ -19,7 +22,9 @@ struct ClipGridView: View {
         let editCells = editing && ap.clipMode == .mixLayers
         let markCols = !editing && ap.enabled && ap.changeColumns && ap.clipMode == .columns
         let markCells = !editing && ap.enabled && ap.changeColumns && ap.clipMode == .mixLayers
+        let first = model.show.visibleBank * Show.columnCount
         VStack(alignment: .leading, spacing: Self.spacing) {
+            BankBar(model: model)
             HStack(spacing: Self.spacing) {
                 Group {
                     if editing {
@@ -29,16 +34,16 @@ struct ClipGridView: View {
                         }
                         .help("Auto VJ pool editing is on while the Auto VJ tab is open. Turn off “Edit pool on the grid” to trigger normally.")
                     } else {
-                        Text("LAYERS")
-                            .font(Theme.ui(10, .heavy)).tracking(1.2)
-                            .foregroundStyle(Theme.textFaint)
+                        LayerCountControl(model: model)
                     }
                 }
                 .frame(width: headerWidth, alignment: .leading)
-                ForEach(0..<Show.columnCount, id: \.self) { c in
+                // Views are identified by position in the bank, so a drag survives flipping banks.
+                ForEach(0..<Show.columnCount, id: \.self) { slot in
+                    let c = first + slot
                     ColumnHeader(model: model, column: c,
-                                 isLive: model.show.layers.contains { $0.activeColumn == c && $0.cells[c] != nil },
-                                 hasContent: model.show.layers.contains { $0.cells[c] != nil },
+                                 isLive: model.show.layers.contains { $0.activeColumn == c && $0.clip(at: c) != nil },
+                                 hasContent: model.columnHasContent(c),
                                  lookName: model.show.columnLooks.indices.contains(c) ? model.show.columnLooks[c] : nil,
                                  hasScene: model.show.columnFX.indices.contains(c) && model.show.columnFX[c] != nil,
                                  pool: editCols ? .editing(model.isColumnInAutoPool(c))
@@ -46,27 +51,64 @@ struct ClipGridView: View {
                         .frame(width: cellSize.width)
                 }
             }
-            ForEach(Array((0..<Show.layerCount).reversed()), id: \.self) { li in
-                let layer = model.show.layers[li]
+            let rows = VStack(alignment: .leading, spacing: Self.spacing) {
+            ForEach(Array(model.show.layers.enumerated().reversed()), id: \.element.id) { li, layer in
                 let anySolo = model.show.layers.contains(where: \.solo)
                 let audible = !layer.bypass && (!anySolo || layer.solo)
                 HStack(spacing: Self.spacing) {
                     LayerHeader(model: model, index: li, layer: layer, isSelected: model.selectedLayer == li)
                         .frame(width: headerWidth, height: cellSize.height)
-                    ForEach(0..<Show.columnCount, id: \.self) { c in
+                    ForEach(0..<Show.columnCount, id: \.self) { slot in
+                        let c = first + slot
                         let ref = CellRef(layer: li, column: c)
-                        CellView(model: model, ref: ref, clip: layer.cells[c],
+                        CellView(model: model, ref: ref, clip: layer.clip(at: c),
                                  isPlaying: effective.indices.contains(li) && effective[li] == c,
                                  isTriggerOrigin: layer.activeColumn == c,
                                  isSelected: model.selectedCell == ref,
                                  pool: editCells ? .editing(model.isCellInAutoPool(ref))
-                                     : (markCells && layer.cells[c] != nil ? .marked(model.isCellInAutoPool(ref))
+                                     : (markCells && layer.clip(at: c) != nil ? .marked(model.isCellInAutoPool(ref))
                                         : (editCols ? .editing(model.isColumnInAutoPool(c)).dimOnly : .none)))
                             .frame(width: cellSize.width, height: cellSize.height)
                     }
                 }
                 .opacity(audible ? 1 : 0.42)
             }
+            }
+            if let scrollHeight {
+                ScrollViewReader { scroller in
+                    ScrollView(.vertical) { rows.frame(maxWidth: .infinity, alignment: .leading) }
+                        .frame(height: scrollHeight)
+                        .onChange(of: model.selectedLayer, initial: true) { _, li in
+                            if model.show.layers.indices.contains(li) { scroller.scrollTo(model.show.layers[li].id) }
+                        }
+                }
+            } else {
+                rows
+            }
+        }
+    }
+}
+
+/// "Layers" with buttons to add one or remove the selected one.
+private struct LayerCountControl: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("Layers").font(Theme.ui(11, .semibold)).foregroundStyle(Theme.textDim)
+            Spacer(minLength: 0)
+            Button { model.confirmRemoveLayer(model.selectedLayer) } label: { Image(systemName: "minus") }
+                .buttonStyle(ChipButtonStyle(height: 22))
+                .disabled(!model.canRemoveLayer)
+                .opacity(model.canRemoveLayer ? 1 : 0.4)
+                .help(model.canRemoveLayer ? "Remove layer \(model.selectedLayer + 1), the selected one" : "A show has at least \(Show.layerCount) layers")
+                .accessibilityLabel("Remove selected layer")
+            Button { model.addLayer() } label: { Image(systemName: "plus") }
+                .buttonStyle(ChipButtonStyle(height: 22))
+                .disabled(!model.canAddLayer)
+                .opacity(model.canAddLayer ? 1 : 0.4)
+                .help(model.canAddLayer ? "Add a layer on top (up to \(Show.maxLayerCount))" : "A show has at most \(Show.maxLayerCount) layers")
+                .accessibilityLabel("Add layer")
         }
     }
 }
@@ -84,6 +126,8 @@ private struct ColumnHeader: View {
     @State private var hover = false
 
     static let height: CGFloat = 34
+    /// 1...8, as shown and as on the keyboard.
+    private var number: Int { Bank.slot(ofColumn: column) + 1 }
 
     var body: some View {
         Button {
@@ -92,7 +136,7 @@ private struct ColumnHeader: View {
             VStack(spacing: 1) {
                 HStack(spacing: 4) {
                     Image(systemName: "play.fill").font(Theme.ui(8, .black))
-                    Text("\(column + 1)").font(Theme.ui(12, .heavy).monospacedDigit())
+                    Text("\(number)").font(Theme.ui(12, .heavy).monospacedDigit())
                     if hasScene && lookName == nil {
                         Image(systemName: "wand.and.stars").font(Theme.ui(8, .bold))
                     }
@@ -133,9 +177,9 @@ private struct ColumnHeader: View {
         }
         .onHover { hover = $0 }
         .rightClickMenu {
-            let model = self.model, column = self.column
+            let model = self.model, column = self.column, number = self.number
             return [
-                .action("Trigger column \(column + 1)", symbol: "play.fill") { model.triggerColumn(column) },
+                .action("Trigger column \(number)", symbol: "play.fill") { model.triggerColumn(column) },
                 .submenu("Apply Genre Look", symbol: "wand.and.stars", GenreLook.all.map { look in
                     .action("\(look.name)  ·  \(Int(look.bpmMin))–\(Int(look.bpmMax)) BPM") { model.applyLook(look, toColumn: column) }
                 }),
@@ -143,8 +187,8 @@ private struct ColumnHeader: View {
                 .action("Clear look / FX scene", symbol: "xmark.circle", enabled: hasScene || lookName != nil) {
                     model.clearColumnScene(column)
                 },
-                .action("Remove all clips in column \(column + 1)", symbol: "trash", destructive: true) {
-                    for l in 0..<Show.layerCount { model.setCell(layer: l, column: column, clip: nil) }
+                .action("Remove all clips in column \(number)", symbol: "trash", destructive: true) {
+                    for l in model.show.layers.indices { model.setCell(layer: l, column: column, clip: nil) }
                 },
             ]
         }
@@ -153,9 +197,9 @@ private struct ColumnHeader: View {
 
     private var helpText: String {
         if case .editing(let inPool) = pool {
-            return "Column \(column + 1) is \(inPool ? "in" : "not in") the Auto VJ pool — click to \(inPool ? "exclude" : "include") it"
+            return "Column \(number) is \(inPool ? "in" : "not in") the Auto VJ pool — click to \(inPool ? "exclude" : "include") it"
         }
-        var t = "Trigger column \(column + 1) on every layer (key \(column + 1))"
+        var t = "Trigger column \(number) on every layer (key \(number))"
         if let lookName { t += " — \(lookName) look: switches the master FX scene" }
         else if hasScene { t += " — switches the master FX scene" }
         return t + ". Right-click for looks."
@@ -222,6 +266,15 @@ private struct LayerHeader: View {
         )
         .contentShape(Rectangle())
         .onTapGesture { model.selectedLayer = index }
+        .rightClickMenu {
+            let model = self.model, index = self.index
+            return [
+                .action("Clear layer", symbol: "stop.fill") { model.clearLayer(index) },
+                .separator,
+                .action("Add layer on top", symbol: "plus", enabled: model.canAddLayer) { model.addLayer() },
+                .action("Remove layer…", symbol: "trash", destructive: true, enabled: model.canRemoveLayer) { model.confirmRemoveLayer(index) },
+            ]
+        }
     }
 
     private func small(_ t: String, on: Bool, color: Color, help: String, action: @escaping () -> Void) -> some View {
@@ -252,14 +305,15 @@ struct CellView: View {
 
     @State private var hover = false
     @State private var dropTargeted = false
-    @State private var thumb: NSImage?
+    /// Tagged with its file, so a cell never shows the clip of the bank it came from.
+    @State private var thumb: (path: String, image: NSImage)?
 
     private static let dragPrefix = "pulsedeck.cell:"
 
     var body: some View {
         ZStack {
             if let clip {
-                ClipArtwork(clip: clip, thumbnail: thumb)
+                ClipArtwork(clip: clip, thumbnail: thumbnail(clip))
                 labels(clip)
             } else {
                 RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.well)
@@ -296,14 +350,19 @@ struct CellView: View {
             handleDrop(providers)
         }
         .task(id: clip?.content.mediaRef?.path) {
-            guard let clip, clip.content.mediaRef != nil else { thumb = nil; return }
-            thumb = await ThumbnailCache.shared.thumbnail(for: clip.content)
+            guard let clip, let ref = clip.content.mediaRef else { thumb = nil; return }
+            if let image = await ThumbnailCache.shared.thumbnail(for: clip.content) { thumb = (ref.path, image) }
         }
         .help(clip.map { c in
             let blurb = c.content.generator.map { " (\($0.blurb))" } ?? ""
             return "\(c.name)\(blurb) — click to trigger, drag to move, right-click for options"
         }
               ?? "Empty — drop videos/images here or right-click to add a generator")
+    }
+
+    private func thumbnail(_ clip: Clip) -> NSImage? {
+        guard let ref = clip.content.mediaRef else { return nil }
+        return thumb?.path == ref.path ? thumb?.image : ThumbnailCache.shared.cached(ref)
     }
 
     @ViewBuilder private var border: some View {
@@ -390,10 +449,15 @@ struct CellView: View {
                 model.setCell(layer: ref.layer, column: ref.column, clip: nil)
             })
             items.append(.action("Trigger", symbol: "play.fill") { model.triggerCell(layer: ref.layer, column: ref.column) })
-            items.append(.action("Duplicate to next empty cell", symbol: "plus.square.on.square") { duplicate() })
+            items.append(.action("Duplicate to next empty cell", symbol: "plus.square.on.square") { model.duplicateClip(at: ref) })
+            items.append(.action("Copy clip", symbol: "doc.on.doc") { model.copyClip(at: ref) })
             if let path = clip.content.mediaRef?.resolveURL() {
                 items.append(.action("Show in Finder", symbol: "folder") { NSWorkspace.shared.activateFileViewerSelecting([path]) })
             }
+            items.append(.separator)
+        }
+        if let copied = model.copiedClip {
+            items.append(.action("Paste “\(CellView.shortName(copied))”", symbol: "doc.on.clipboard") { model.pasteClip(at: ref) })
             items.append(.separator)
         }
         let replace = clip == nil ? "" : "Replace with "
@@ -407,7 +471,7 @@ struct CellView: View {
             model.chooseMediaFiles(for: ref)
         })
         items.append(.separator)
-        items.append(.submenu("Apply Genre Look to column \(ref.column + 1)", symbol: "wand.and.stars",
+        items.append(.submenu("Apply Genre Look to column \(ref.slot + 1)", symbol: "wand.and.stars",
                               GenreLook.all.map { look in
                                   .action("\(look.name)  ·  \(Int(look.bpmMin))–\(Int(look.bpmMax)) BPM") {
                                       model.applyLook(look, toColumn: ref.column)
@@ -421,15 +485,6 @@ struct CellView: View {
         model.select(ref)
     }
 
-    private func duplicate() {
-        guard var c = clip else { return }
-        let cells = model.show.layers[ref.layer].cells
-        guard let empty = (ref.column + 1..<Show.columnCount).first(where: { cells[$0] == nil })
-                ?? (0..<ref.column).first(where: { cells[$0] == nil }) else { return }
-        c.id = UUID()
-        model.setCell(layer: ref.layer, column: empty, clip: c)
-    }
-
     private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
         let model = self.model
         let ref = self.ref
@@ -437,12 +492,12 @@ struct CellView: View {
         var fileIndex = 0
         for p in providers {
             if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                let column = ref.column + fileIndex
+                let slot = ref.slot + fileIndex
                 fileIndex += 1
                 handled = true
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url else { return }
-                    Task { @MainActor in model.dropFiles([url], at: CellRef(layer: ref.layer, column: column)) }
+                    guard let url, slot < Show.columnCount else { return }   // files past the end of the bank are left out
+                    Task { @MainActor in model.dropFiles([url], at: CellRef(layer: ref.layer, bank: ref.bank, slot: slot)) }
                 }
             } else if p.canLoadObject(ofClass: NSString.self) {
                 handled = true
@@ -450,6 +505,7 @@ struct CellView: View {
                     guard let s = obj as? NSString else { return }
                     let str = s as String
                     Task { @MainActor in
+                        if let ids = LibraryPanel.ids(fromPayload: str) { model.placeLibraryItems(ids, at: ref); return }
                         guard str.hasPrefix(Self.dragPrefix) else { return }
                         let parts = str.dropFirst(Self.dragPrefix.count).split(separator: ":").compactMap { Int($0) }
                         guard parts.count == 2 else { return }
