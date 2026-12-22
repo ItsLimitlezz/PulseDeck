@@ -134,7 +134,7 @@ partial and has no licence.
 | [Flyback](https://github.com/markovcd/Flyback) | C# | MIT | No origin stated in the file I read |
 | [SoundVisualizer](https://github.com/CaYatur/SoundVisualizer) | JavaScript | MIT | Listens for tempo only; does not join |
 | [ableton-link-rs](https://github.com/anweiss/ableton-link-rs) | Rust | GPL-3.0 | Native Rust; full session support |
-| [cantus-link](https://github.com/luis314159/cantus-daw/blob/main/docs/adr/0078-ableton-link.md) | Rust | GPL-3.0+ | Says it follows Ableton's source "file by file" |
+| [cantus-link](https://github.com/luis314159/cantus-daw/blob/master/docs/adr/0078-ableton-link.md) | Rust | GPL-3.0+ | Says it follows Ableton's source "file by file" |
 
 [swift-link](https://github.com/fwcd/swift-link) is not independent. It wraps Ableton's code, and its MIT licence "only
 applies to the Swift wrapper itself".
