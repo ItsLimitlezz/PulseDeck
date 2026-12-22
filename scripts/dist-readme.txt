@@ -36,5 +36,9 @@ KEYS
   1–8 trigger columns · T tap tempo · F flash · B blackout · Space resync downbeat ·
   Delete remove the selected clip · Esc / ⌘. exit fullscreen · ⌃⌘F toggle fullscreen · ⇧⌘E stage editor
 
+LICENCE
+  Free software under the GNU GPL, version 3 or later, with no warranty. The licence is inside the app
+  (Contents/Resources/LICENSE.txt). Source code: https://github.com/ItsLimitlezz/PulseDeck
+
 FOLLOW
   TWITCH /its_limitlezz · KICK /itslimitlezz · IG @its_limitlezz · YT @Its_limitlezz

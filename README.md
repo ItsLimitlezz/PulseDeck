@@ -215,7 +215,8 @@ Done:
 Exploring:
 
 - [ ] **Ableton Link.** Share tempo and beat with Ableton Live and the many other apps that support Link on the same network,
-      so everything runs at one BPM. To settle first: Link is GPL or commercially licensed, and PulseDeck is MIT.
+      so everything runs at one BPM. Its GPL licence
+      fits PulseDeck's, so it can be built in.
 - [ ] **PRO DJ LINK (Pioneer DJ / AlphaTheta).** In the app as an experimental, listen-only tempo source. Still to do: test it on
       real players.
 
@@ -223,7 +224,10 @@ Ideas and bug reports are welcome in [Issues](https://github.com/ItsLimitlezz/Pu
 
 ## License
 
-The code is [MIT](LICENSE). The LIMITLEZZ name, wordmark and ZZ mark (including the app icon) are LIMITLEZZ brand assets and
-are not covered by it: if you ship your own version, swap in your own (`Sources/PulseUI/Brand.swift`,
-`scripts/make-icon.swift`). The bundled font (Hanken Grotesk) is under the
+Copyright © 2026 LIMITLEZZ (ItsLimitlezz). PulseDeck is free software under the [GNU General Public License](LICENSE), version 3 or
+(at your option) any later version. You may use, change, share and sell it; if you pass on a copy or your own version, you must offer
+its full source code under the same licence. It comes with no warranty. Versions up to 1.1 were released under the MIT License.
+
+As section 7(e) of the licence allows, no trademark rights are granted: the LIMITLEZZ name, wordmark, ZZ mark and app icon identify
+LIMITLEZZ, so if you ship your own version, use your own name and artwork (`Sources/PulseUI/Brand.swift`, `scripts/make-icon.swift`). The bundled font (Hanken Grotesk) is under the
 [SIL Open Font License](Resources/Fonts/OFL.txt).

@@ -2,10 +2,12 @@ import SwiftUI
 import AppKit
 
 // The LIMITLEZZ brand pieces: the ZZ mark, the outlined wordmark, the title bar and the About window.
-// The mark and wordmark are LIMITLEZZ trademarks; they are not covered by the MIT licence (see README).
+// The mark and wordmark are LIMITLEZZ trademarks; the GPL grants no rights to use them as a brand (see README).
 
 enum Brand {
     static let tagline = "Club visuals locked to the beat."
+
+    static let sourceURL = URL(string: "https://github.com/ItsLimitlezz/PulseDeck")!
 
     static let links: [(platform: String, handle: String, url: URL)] = [
         ("Twitch", "/its_limitlezz", URL(string: "https://www.twitch.tv/its_limitlezz")!),
@@ -230,6 +232,12 @@ struct AboutView: View {
             }
             .font(Theme.ui(11, .medium))
             .padding(.top, 22)
+            HStack(spacing: 6) {
+                Text("© 2026 LIMITLEZZ. Free software under the GNU GPL v3 or later, no warranty.").foregroundStyle(Theme.textDim)
+                Link("Source code", destination: Brand.sourceURL).foregroundStyle(Theme.text).buttonStyle(.plain).pointerStyleLink()
+            }
+            .font(Theme.ui(11, .medium))
+            .padding(.top, 8)
         }
         .padding(32)
         .frame(width: 700, height: 400, alignment: .topLeading)

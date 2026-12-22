@@ -37,6 +37,7 @@ cp "$BIN" "$APP/Contents/MacOS/PulseDeck"
 strip -S -x "$APP/Contents/MacOS/PulseDeck" 2>/dev/null || true
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 ditto Resources/Fonts "$APP/Contents/Resources/Fonts"
+cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 

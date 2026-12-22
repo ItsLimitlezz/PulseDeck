@@ -1,5 +1,8 @@
 # Ableton Link: licence and design research
 
+> **Update, 22 December 2026:** PulseDeck moved from MIT to GPL v3 or later (option B). Link can now be built in, and the
+> brand terms were reworded as suggested below. The rest of this page was written while PulseDeck was still MIT.
+
 Researched 22 December 2026. No Link code was added to PulseDeck, and Ableton was not contacted.
 This is not legal advice. **Fact** means a source says it. **Interpretation** is my reading.
 
