@@ -100,6 +100,10 @@ public struct AudioFrame: Sendable, BitwiseCopyable {
     /// True once a tempo estimate exists (≥ 3 s of data or a tap tempo).
     public var hasTempo: Bool
 
+    /// True while an external tempo source (e.g. a CDJ on the network) is sending beats: music is playing somewhere,
+    /// even if the audio source can't hear it.
+    public var externalPlaying: Bool
+
     /// Beat / bar position at `time` (convenience; prefer `clock.beat(at:)`).
     public var beat: Double
     public var bar: Double
@@ -138,6 +142,7 @@ public struct AudioFrame: Sendable, BitwiseCopyable {
         locked = false
         hasSignal = false
         hasTempo = false
+        externalPlaying = false
         beat = 0
         bar = 0
         bass = 0; mid = 0; high = 0; level = 0; kick = 0; onset = 0

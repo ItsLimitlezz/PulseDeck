@@ -26,6 +26,9 @@ public protocol AudioEngineProtocol: AnyObject {
     /// CoreAudio input devices (for the "Input device" source).
     func availableInputDevices() -> [AudioDeviceInfo]
 
+    /// State of the tempo source chosen in `AudioSettings.tempoSource` (poll it).
+    var tempoSourceStatus: TempoSourceStatus { get }
+
     // Manual tempo controls
     /// Tap tempo: median of recent taps (within 3 s); each tap also sets the downbeat.
     func tapTempo()
@@ -36,6 +39,10 @@ public protocol AudioEngineProtocol: AnyObject {
     func setLocked(_ locked: Bool)
     /// Makes the beat nearest to "now" the downbeat ("1").
     func resyncDownbeat()
+}
+
+extension AudioEngineProtocol {
+    public var tempoSourceStatus: TempoSourceStatus { TempoSourceStatus() }
 }
 
 // MARK: - Render engine contract (implemented by PulseRender.RenderEngine)
@@ -153,6 +160,8 @@ public enum PrivacyPane: String, Sendable, Equatable {
     case screenCapture
     /// "System Audio Recording Only" lives inside the Screen & System Audio Recording pane.
     case audioCapture
+    /// macOS 15 and later.
+    case localNetwork
 
     public var url: URL {
         switch self {
@@ -160,6 +169,8 @@ public enum PrivacyPane: String, Sendable, Equatable {
             URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
         case .screenCapture, .audioCapture:
             URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
+        case .localNetwork:
+            URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")!
         }
     }
 
@@ -168,6 +179,7 @@ public enum PrivacyPane: String, Sendable, Equatable {
         case .microphone: "Microphone"
         case .screenCapture: "Screen & System Audio Recording"
         case .audioCapture: "Screen & System Audio Recording → System Audio Recording Only"
+        case .localNetwork: "Local Network"
         }
     }
 

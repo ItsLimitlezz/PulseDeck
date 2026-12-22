@@ -440,6 +440,30 @@ public struct TempoTracker: Sendable {
         pendingCount = 0
     }
 
+    /// Takes over from an external clock (`external` without latency offset). A tempo we are confident about is kept
+    /// and only renumbered, so beat and bar counts continue; otherwise the external tempo and phase carry on until
+    /// the audio gives an estimate.
+    mutating func adopt(_ external: BeatClock, at now: Double) {
+        let target = external.beat(at: now)
+        if hasTempo, confidence >= Self.lowConfidenceForJump, !isLocked {
+            let k = (target - (now - t0) / period).rounded()
+            t0 -= k * period
+            let bars = ((target - Double(external.barOffset)) / 4).rounded()
+            let downbeat = external.t0 + (Double(external.barOffset) + 4 * bars) * external.period
+            barOffset = Int(((downbeat - t0) / period).rounded() - 4 * bars)
+        } else {
+            bpm = external.bpm
+            t0 = external.t0
+            barOffset = external.barOffset
+            hasTempo = true
+            var m = 1.0
+            while bpm / m > bpmMax * 1.05 { m *= 2 }
+            while bpm / m < bpmMin * 0.95 { m /= 2 }
+            tempoMultiplier = m
+        }
+        pendingCount = 0
+    }
+
     /// Forgets all onset data and the tempo model and unlocks (keeps range and latency).
     public mutating func reset() {
         clearData()

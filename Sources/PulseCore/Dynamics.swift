@@ -172,7 +172,9 @@ public enum Dynamics {
         // Quiet gaps and silence override everything above (including the drop strobe and burst).
         let quietFor = frame.loudTime > 0 ? max(0, t - frame.loudTime) : 1e6
         let silent = !frame.hasSignal
-        if silent || quietFor > quietHold {
+        // Decks playing on the network while the audio source hears nothing: the audio just isn't connected to them.
+        let unheardDecks = silent && frame.externalPlaying && quietFor > 1.5
+        if !unheardDecks, silent || quietFor > quietHold {
             st.silent = silent
             st.quietGap = !silent
             if settings.quietStopsFlashes {

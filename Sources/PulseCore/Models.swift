@@ -786,6 +786,10 @@ public struct AudioSettings: Codable, Sendable, Equatable {
     public var holdTempoInBreakdowns: Bool = true
     /// Song-section detection sensitivity 0 (only obvious breakdowns) ... 1 (twitchy).
     public var sectionSensitivity: Float = 0.5
+    /// What drives tempo and beat phase (experimental: anything but `.audio`).
+    public var tempoSource: TempoSourceKind = .audio
+    /// PRO DJ LINK player to follow; nil = automatic.
+    public var proDJLinkPlayer: Int? = nil
 
     public init() {}
 
@@ -804,6 +808,9 @@ public struct AudioSettings: Codable, Sendable, Equatable {
         autoStart = try c.decodeIfPresent(Bool.self, forKey: .autoStart) ?? d.autoStart
         holdTempoInBreakdowns = try c.decodeIfPresent(Bool.self, forKey: .holdTempoInBreakdowns) ?? d.holdTempoInBreakdowns
         sectionSensitivity = try c.decodeIfPresent(Float.self, forKey: .sectionSensitivity) ?? d.sectionSensitivity
+        // A source this version doesn't know (a newer show file) falls back to audio.
+        tempoSource = (try? c.decodeIfPresent(TempoSourceKind.self, forKey: .tempoSource)) ?? d.tempoSource
+        proDJLinkPlayer = try c.decodeIfPresent(Int.self, forKey: .proDJLinkPlayer)
     }
 }
 
