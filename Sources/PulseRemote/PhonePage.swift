@@ -100,7 +100,7 @@ struct PhonePage {
     #scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-width:none}
     #scroll.fits{overflow:hidden;touch-action:none}#scroll.fits button{touch-action:none}
     #grid{display:grid;gap:var(--gap);min-height:100%}
-    #grid button{min-width:0;min-height:0;padding:4px 6px;font-size:12px;line-height:1.15;overflow:hidden;overflow-wrap:anywhere;text-align:left}
+    #grid button{min-width:0;min-height:0;padding:4px;font-size:12px;letter-spacing:-.01em;line-height:1.15;overflow:hidden;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto;text-align:left}
     #grid button span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
     #grid .layer{background:var(--surface);color:var(--body);text-align:center}
     #grid .corner{display:flex;align-items:center;color:var(--muted);font-size:12px}

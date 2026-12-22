@@ -267,10 +267,10 @@ import PulseRemote
             looks: columns.map { show.columnLooks.indices.contains($0) ? show.columnLooks[$0] : nil })
     }
 
-    /// Generators show their own colour; videos blue and images violet.
+    /// Short names, as on the Mac: the column already shows the look. Generators show their own colour; videos blue and images violet.
     private nonisolated static func cell(_ clip: Clip) -> RemoteLayout.Cell {
         switch clip.content {
-        case .generator: .init(name: clip.name, hue: Double(clip.params.hue1), saturation: Double(clip.params.saturation))
+        case .generator: .init(name: CellView.shortName(clip), hue: Double(clip.params.hue1), saturation: Double(clip.params.saturation))
         case .video: .init(name: clip.name, hue: 0.56, saturation: 0.8)
         case .image: .init(name: clip.name, hue: 0.78, saturation: 0.8)
         }
