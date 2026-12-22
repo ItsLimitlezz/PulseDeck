@@ -155,7 +155,7 @@ final class PhoneServerTests: XCTestCase {
         var size = socklen_t(MemoryLayout<sockaddr_in>.size)
         withUnsafeMutablePointer(to: &address) { p in
             p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                XCTAssertEqual(bind(fd, $0, size), 0)
+                XCTAssertEqual(Darwin.bind(fd, $0, size), 0)
                 XCTAssertEqual(listen(fd, 1), 0)
                 XCTAssertEqual(getsockname(fd, $0, &size), 0)
             }
