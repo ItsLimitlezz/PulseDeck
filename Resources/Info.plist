@@ -41,7 +41,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>PulseDeck analyses an audio input (BlackHole, Loopback or your interface's inputs) to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>PulseDeck listens for the beats that DJ players (PRO DJ LINK) send on your network, to sync the visuals. It only listens and sends nothing.</string>
+	<string>PulseDeck uses your local network to connect phones you pair and to follow the beat of DJ players (PRO DJ LINK).</string>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>PulseDeck uses ScreenCaptureKit only to capture system or Spotify audio when the app-audio tap is unavailable. Video frames are discarded.</string>
 	<key>CFBundleDocumentTypes</key>
