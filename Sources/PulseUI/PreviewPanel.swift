@@ -42,12 +42,13 @@ final class PassthroughContainerView: NSView {
 
 struct PreviewPanel: View {
     let model: AppModel
+    var maxPictureHeight: CGFloat? = nil
 
     var body: some View {
         let screen = model.show.screens.first { $0.id == model.previewScreenID }
         let isStage = model.previewScreenID == AppModel.stagePreviewID
         // Cyan while you are only looking; the whole block turns magenta once this output is on air.
-        let live = screen?.fullscreen == true
+        let live = screen?.isLive == true
         Panel("Preview", systemImage: "play.display", tone: live ? .hot : .accent) {
             HStack(spacing: 6) {
                 if let screen {
@@ -84,7 +85,7 @@ struct PreviewPanel: View {
                 if let screen { FPSBadge(meter: model.meter, id: screen.id).padding(6) }
             }
             .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: maxPictureHeight)
         }
     }
 

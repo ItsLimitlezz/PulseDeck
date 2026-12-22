@@ -5,16 +5,26 @@ import CoreText
 import PulseCore
 @testable import PulseUI
 
-/// Draws the control window off screen for a visual check. Skipped unless a folder is given:
-/// `PULSEDECK_RENDER_DIR=build/renders swift test --filter RenderHarness`
+/// Draws the control window off screen for a visual check, with the mock engines and a temporary folder: no window
+/// is shown, no audio is captured and no saved show is touched. Skipped unless a folder is given:
+///
+///     PULSEDECK_RENDER_DIR=build/renders swift test --filter RenderHarness
+///
+/// `PULSEDECK_RENDER_ONLY=screens` draws only the scenes whose name contains that text.
 @MainActor
 final class RenderHarness: XCTestCase {
-    func testRenderGridAndLibrary() async throws {
-        guard let path = ProcessInfo.processInfo.environment["PULSEDECK_RENDER_DIR"] else {
-            throw XCTSkip("set PULSEDECK_RENDER_DIR to render")
-        }
+    private static let wide = CGSize(width: 1600, height: 980), laptop = CGSize(width: 1280, height: 800)
+    private static let small = CGSize(width: 960, height: 680), portrait = CGSize(width: 1080, height: 1500)
+
+    private var out = URL(fileURLWithPath: "/")
+    private var only = ""
+
+    func testRenderScenes() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["PULSEDECK_RENDER_DIR"] else { throw XCTSkip("set PULSEDECK_RENDER_DIR to render") }
         _ = NSApplication.shared   // views read NSApp
-        let out = URL(fileURLWithPath: path)
+        out = URL(fileURLWithPath: path)
+        only = env["PULSEDECK_RENDER_ONLY"] ?? ""
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let fonts = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Resources/Fonts")
@@ -27,50 +37,165 @@ final class RenderHarness: XCTestCase {
         try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
         for i in 0..<60 { try png(hue: CGFloat(i) / 60).write(to: media.appendingPathComponent("Loop \(i).png")) }
 
-        let model = AppModel(audio: MockAudioEngine(), render: MockRenderEngine())
-        model.autosaveURL = temp.appendingPathComponent("Autosave.pulsedeck")   // also moves the library file
+        let audio = MockAudioEngine()
+        let model = AppModel(audio: audio, render: MockRenderEngine())
+        model.autosaveURL = temp.appendingPathComponent("Autosave.pulsedeck")   // also moves the library and venue files
         model.autosaveEnabled = false
         model.bootstrap()
         defer { model.shutdown() }
+        model.show.audio.source = .testBeat
+        model.show.audio.testBPM = 126
         model.applyGenreBank()
-        try await shoot(model, "1-one-bank", out)
+        model.startAudio()
+        model.triggerColumn(bank: 0, slot: 1)
 
+        // The main window: a playing clip selected, then an empty cell.
+        model.select(CellRef(layer: 0, bank: 0, slot: 1))
+        try await shoot(model, "01-main", [Self.wide, Self.laptop, Self.small, Self.portrait])
+        try await shoot(model, "02-title-bar", [Self.laptop], chrome: true)
+        model.setCell(layer: 2, column: 6, clip: nil)
+        model.select(CellRef(layer: 2, bank: 0, slot: 6))
+        model.show.layers[1].solo = true
+        try await shoot(model, "03-empty-cell-solo", [Self.small])
+        model.show.layers[1].solo = false
+
+        // Library, with a few banks; what plays is in another bank than the one shown.
+        model.rightTab = .library
+        try await shoot(model, "04-library-empty", [Self.small])
         model.renameBank(0, to: "Warm-up")
         for name in ["Peak time", "Closing", "Logos"] { model.addBank(name: name) }
         model.library.add([media])
         await model.library.settle()
         model.library.setTag("slow", on: true, for: Set(model.library.items.prefix(9).map(\.id)))
         model.placeLibraryItems(model.library.items.prefix(5).map(\.id), at: CellRef(layer: 1, bank: 1, slot: 1))
-        model.triggerColumn(bank: 0, slot: 2)
-        model.rightTab = .library
-        try await shoot(model, "2-library-bank-2", out)
-
+        model.showBank(1)
+        model.library.selection = Set(model.library.items.dropFirst().prefix(2).map(\.id))
+        try await shoot(model, "05-library-bank-2", [Self.wide, Self.small])
         model.showBank(0)
+
+        // Eight layers.
         while model.addLayer() != nil {}
+        model.select(CellRef(layer: 1, bank: 0, slot: 1))
+        model.show.autopilot.enabled = true
+        model.show.autopilot.layerShuffle = true
         model.rightTab = .autoVJ
-        try await shoot(model, "3-eight-layers", out)
+        try await shoot(model, "06-eight-layers-auto-vj", [Self.wide, Self.small, Self.portrait])
+        model.show.autopilot.enabled = false
+        model.show.autopilot.layerShuffle = false
+        while model.show.layers.count > Show.layerCount, model.removeLayer(model.show.layers.count - 1) {}
+
+        // The song and the audio source.
+        model.rightTab = .looks
+        audio.simulatedSection = .buildup; audio.simulatedBuildup = 0.6
+        try await shoot(model, "07-looks-build-up", [Self.wide, Self.small])
+        audio.simulatedSection = .drop; audio.simulatedBuildup = 0; audio.simulatedDropTime = HostClock.now()
+        model.rightTab = .system
+        model.show.fx.blackout = true
+        model.show.safety.strobeLimiterEnabled = false
+        try await shoot(model, "08-safety-blackout-drop", [Self.laptop])
+        model.show.fx.blackout = false
+        model.show.safety.strobeLimiterEnabled = true
+        audio.simulatedSection = .normal; audio.simulatedDropTime = 0
+        model.show.audio.source = .microphone
+        model.startAudio()
+        model.rightTab = .fx
+        try await shoot(model, "09-microphone-fx", [Self.laptop, Self.small])
+        audio.tempoSourceStatus = Self.players()
+        model.show.audio.tempoSource = .proDJLink
+        try await shoot(model, "10-pro-dj-link", [Self.laptop, Self.small])
+        try await shoot("11-tempo-source-players", panel(TempoSourcePanel(model: model)), CGSize(width: 384, height: 380))
+        audio.tempoSourceStatus = TempoSourceStatus()
+        model.show.audio.tempoSource = .audio
+        audio.simulatedMessage = "PulseDeck needs permission to hear other apps."
+        audio.simulatedPane = .microphone
+        model.startAudio()
+        try await shoot(model, "12-permission-banner", [Self.small])
+        audio.simulatedMessage = nil; audio.simulatedPane = nil
+        model.show.audio.source = .testBeat
+        model.startAudio()
+
+        // Outputs. `fullscreen` is only a flag here: the mock engine opens no window.
         model.rightTab = .screens
-        model.expandedScreenID = model.show.screens.first?.id
-        try await shoot(model, "4-screens-eight-layers", out)
+        let second = model.addScreen(preset: ResolutionPreset.all[0])
+        model.autoArrangeStage(.sideBySide)
+        model.saveVenueLayout(name: "Main room")
+        let first = try XCTUnwrap(model.show.screens.first?.id)
+        model.previewScreenID = first
+        model.expandedScreenID = second
+        try await shoot(model, "13-screens-expanded", [Self.wide, Self.small])
+        model.expandedScreenID = nil
+        model.show.screens[0].fullscreen = true
+        try await shoot(model, "14-live-output", [Self.laptop, Self.small])
+        model.selectedStageScreenID = first
+        model.stageEditorOpen = true
+        try await shoot(model, "15-stage-editor", [Self.wide, Self.small])
+        model.matchRealWorldSize()
+        model.setIdentifyAll(true)
+        try await shoot(model, "16-stage-notice-identify", [Self.wide])
+        model.setIdentifyAll(false)
+        model.stageEditorOpen = false
+        model.show.screens[0].fullscreen = false
+
+        // Whole panels, longer than the window shows, at the width of the narrow right column.
+        try await shoot("17-panel-screens", panel(ScreensPanel(model: model)), CGSize(width: 376, height: 900))
+        try await shoot("18-panel-looks", panel(LooksPanel(model: model)), CGSize(width: 376, height: 1100))
+        try await shoot("19-panel-auto-vj", panel(AutoVJPanel(model: model)), CGSize(width: 376, height: 1300))
+        try await shoot("20-panel-fx", panel(FXPanel(model: model)), CGSize(width: 376, height: 1300))
+        try await shoot("21-panel-safety", panel(SystemPanel(model: model)), CGSize(width: 376, height: 1200))
+        try await shoot("22-about", AboutView(), CGSize(width: 700, height: 400))
     }
 
-    private func shoot(_ model: AppModel, _ name: String, _ out: URL) async throws {
-        for size in [CGSize(width: 1600, height: 980), CGSize(width: 960, height: 680), CGSize(width: 1080, height: 1500)] {
-            let host = NSHostingView(rootView: MainView(model: model))
-            let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            window.contentView = host
-            host.frame = CGRect(origin: .zero, size: size)
-            host.layoutSubtreeIfNeeded()
-            try await Task.sleep(for: .milliseconds(700))   // thumbnails
-            host.layoutSubtreeIfNeeded()
-            let rep = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-            host.cacheDisplay(in: host.bounds, to: rep)
-            let file = out.appendingPathComponent("\(name)-\(Int(size.width))x\(Int(size.height)).png")
-            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: file)
-            window.contentView = nil
-            window.close()
+    private static func players() -> TempoSourceStatus {
+        var s = TempoSourceStatus()
+        s.kind = .proDJLink
+        s.clock = .following
+        s.players = [
+            TempoPlayer(id: 1, name: "CDJ-3000", role: .player, bpm: 126, isPlaying: true, onAir: false),
+            TempoPlayer(id: 2, name: "CDJ-3000", role: .player, bpm: 126.02, isPlaying: true, onAir: true),
+            TempoPlayer(id: 33, name: "DJM-A9", role: .mixer, bpm: 126),
+        ]
+        s.followedID = 2
+        s.followReason = "on air"
+        return s
+    }
+
+    private func panel(_ view: some View) -> some View {
+        view.padding(12).frame(maxHeight: .infinity, alignment: .top)
+            .font(Theme.ui(13)).foregroundStyle(Theme.text).tint(Theme.accent)
+            .background(Theme.background).preferredColorScheme(.dark)
+    }
+
+    private func shoot(_ model: AppModel, _ name: String, _ sizes: [CGSize], chrome: Bool = false) async throws {
+        for size in sizes {
+            try await shoot("\(name)-\(Int(size.width))x\(Int(size.height))", MainView(model: model), size, chrome: chrome)
         }
+    }
+
+    /// `chrome` includes the title bar.
+    private func shoot(_ name: String, _ view: some View, _ size: CGSize, chrome: Bool = false) async throws {
+        guard only.isEmpty || name.contains(only) else { return }
+        let host = NSHostingView(rootView: view)
+        host.sizingOptions = []
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+                              styleMask: chrome ? [.titled, .closable, .miniaturizable, .resizable] : [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        window.setContentSize(size)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(700))   // thumbnails and meters
+        host.layoutSubtreeIfNeeded()
+        let target: NSView = chrome ? (host.superview ?? host) : host
+        // Twice the points, so small text can be judged.
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(target.bounds.width * 2), pixelsHigh: Int(target.bounds.height * 2),
+                                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.size = target.bounds.size
+        target.cacheDisplay(in: target.bounds, to: rep)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: out.appendingPathComponent("\(name).png"))
+        window.contentView = nil
+        window.close()
     }
 
     private func png(hue: CGFloat) throws -> Data {

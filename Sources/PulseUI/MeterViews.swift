@@ -56,6 +56,7 @@ enum MeterColors {
     static let hotText = rgb(Theme.hotText)
     static let hot = rgb(Theme.hot)
     static let accent = rgb(Theme.accent)
+    static let playing = rgb(Theme.playing)
     static let soft = rgb(Theme.soft)
     static let onAccent = rgb(Theme.onAccent)
     static let dim = rgb(Theme.textDim)
@@ -76,7 +77,7 @@ private func drawText(_ s: String, at p: CGPoint, font: NSFont, color: NSColor, 
     str.draw(at: origin)
 }
 
-private extension CGContext {
+extension CGContext {
     /// A solid block. Small blocks get a proportionally smaller corner.
     func fillBlock(_ r: CGRect, _ color: NSColor, radius: CGFloat = Theme.smallCorner) {
         guard r.width > 0, r.height > 0 else { return }
@@ -297,12 +298,12 @@ final class PulseBorderNSView: DisplayLinkedView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        // A solid cyan frame that thickens on the beat. No glow or tint over the picture.
+        // A solid frame that thickens on the beat. No glow or tint over the picture.
         let a = CGFloat(exp(-frame0.clock.beatPhase(at: HostClock.now()) * 4.0))
         let lw = 2.5 + 2 * a
         let r = bounds.insetBy(dx: lw / 2, dy: lw / 2)
-        let c = Theme.corner - lw / 2
-        ctx.setStrokeColor(MeterColors.accent.cgColor)
+        let c = Theme.smallCorner - lw / 2
+        ctx.setStrokeColor(MeterColors.playing.cgColor)
         ctx.setLineWidth(lw)
         ctx.addPath(CGPath(roundedRect: r, cornerWidth: c, cornerHeight: c, transform: nil)); ctx.strokePath()
     }

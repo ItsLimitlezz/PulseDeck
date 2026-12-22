@@ -17,7 +17,6 @@ struct StageEditorView: View {
                         RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
                             .fill(Theme.well)
                     )
-                    .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.stroke))
                     .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                 ScrollView(.vertical) {
                     StageSidebar(model: model, showPreview: $showPreview)
@@ -31,12 +30,11 @@ struct StageEditorView: View {
     private var header: some View {
         let stage = model.show.stage
         return HStack(spacing: 10) {
-            Image(systemName: "rectangle.3.group").font(Theme.ui(14, .bold)).foregroundStyle(Theme.accent)
-            Text("STAGE MAP").font(Theme.display(16)).tracking(0.3).foregroundStyle(Theme.text)
-            ChipToggle(title: stage.enabled ? "Stage ON" : "Stage OFF", isOn: model.binding(\.stage.enabled),
-                       color: Theme.green, systemImage: "power")
-            Text(verbatim: "\(stage.width)×\(stage.height) px · \(model.show.screens.filter { $0.stageRegion != nil }.count) of \(model.show.screens.count) screens mapped")
-                .font(Theme.ui(11.5, .medium).monospacedDigit())
+            Text("Stage map").font(Theme.display(16)).foregroundStyle(Theme.text).fixedSize()
+                .accessibilityAddTraits(.isHeader)
+            ChipToggle(title: stage.enabled ? "Stage on" : "Stage off", isOn: model.binding(\.stage.enabled), systemImage: "power")
+            Text(verbatim: "\(stage.width)×\(stage.height) px, \(model.show.screens.filter { $0.stageRegion != nil }.count) of \(model.show.screens.count) screens mapped")
+                .font(Theme.label)
                 .foregroundStyle(Theme.textDim)
                 .lineLimit(1)
             Spacer(minLength: 4)
@@ -50,7 +48,6 @@ struct StageEditorView: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.panel))
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.stroke))
     }
 
     private var arrangeButtons: some View {
@@ -64,7 +61,7 @@ struct StageEditorView: View {
                 .buttonStyle(ChipButtonStyle(height: 28))
                 .help("Scale the screens by their physical size and gaps, keeping their current arrangement")
             Button { model.setIdentifyAll(!model.testPattern.isOn) } label: { Label("Identify", systemImage: "viewfinder") }
-                .buttonStyle(ChipButtonStyle(isOn: model.testPattern.isOn, height: 28))
+                .buttonStyle(ChipButtonStyle(color: Theme.amber, isOn: model.testPattern.isOn, height: 28))
                 .help("Show a test pattern with each screen's number and one continuous grid on the outputs (⇧⌘I)")
         }
     }
@@ -302,11 +299,11 @@ private struct StageCanvas: View {
             grid.move(to: CGPoint(x: x, y: stageRect.minY)); grid.addLine(to: CGPoint(x: x, y: stageRect.maxY))
             grid.move(to: CGPoint(x: stageRect.minX, y: y)); grid.addLine(to: CGPoint(x: stageRect.maxX, y: y))
         }
-        ctx.stroke(grid, with: .color(.white.opacity(0.05)), lineWidth: 1)
-        ctx.stroke(Path(stageRect), with: .color(stage.enabled ? Theme.accent.opacity(0.7) : Theme.textFaint),
+        ctx.stroke(grid, with: .color(Theme.stroke.opacity(0.7)), lineWidth: 1)
+        ctx.stroke(Path(stageRect), with: .color(stage.enabled ? Theme.accent : Theme.textDim),
                    style: StrokeStyle(lineWidth: 1.5, dash: stage.enabled ? [] : [6, 4]))
-        ctx.draw(Text(verbatim: "STAGE \(stage.width)×\(stage.height)\(stage.enabled ? "" : " · OFF")")
-                    .font(Theme.ui(10, .heavy)).foregroundStyle(Theme.textDim),
+        ctx.draw(Text(verbatim: "Stage \(stage.width)×\(stage.height)\(stage.enabled ? "" : ", off")")
+                    .font(Theme.ui(11, .medium)).foregroundStyle(Theme.textBody),
                  at: CGPoint(x: stageRect.minX + 4, y: stageRect.minY - 10), anchor: .leading)
 
         let selected = model.selectedStageScreenID
@@ -326,30 +323,34 @@ private struct StageCanvas: View {
             ctx.stroke(top, with: .color(color), lineWidth: isSel ? 4 : 3)
 
             let c = CGPoint(x: (pts[0].x + pts[2].x) / 2, y: (pts[0].y + pts[2].y) / 2)
-            ctx.draw(Text(verbatim: "\(item.index + 1)  \(item.screen.name)").font(Theme.ui(13, .heavy)).foregroundStyle(.white),
-                     at: CGPoint(x: c.x, y: c.y - 9))
             let r = item.region
             let px = item.screen.contentPixelSize
             var detail = "\(px.width)×\(px.height)"
             if abs(r.width - Double(px.width)) > 0.5 || abs(r.height - Double(px.height)) > 0.5 {
                 detail += " → \(Int(r.width.rounded()))×\(Int(r.height.rounded()))"
             }
-            if abs(r.angle) > 0.01 { detail += String(format: " · %.0f°", r.angle) }
-            if !on { detail += " · off" }
-            ctx.draw(Text(verbatim: detail).font(Theme.ui(10.5, .semibold).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.8)),
-                     at: CGPoint(x: c.x, y: c.y + 8))
+            if abs(r.angle) > 0.01 { detail += String(format: ", %.0f°", r.angle) }
+            if !on { detail += ", off" }
+            // The name on a solid block of the region's colour, the pixel sizes on a dark one below it.
+            let name = ctx.resolve(Text(verbatim: "\(item.index + 1)  \(item.screen.name)").font(Theme.ui(13, .semibold)).foregroundStyle(Theme.onAccent))
+            let info = ctx.resolve(Text(verbatim: detail).font(Theme.ui(11, .medium)).foregroundStyle(Theme.text))
+            for (text, dy, fill) in [(name, CGFloat(-12), on ? color : Theme.textDim), (info, CGFloat(11), Theme.background.opacity(0.8))] {
+                let size = text.measure(in: CGSize(width: 10_000, height: 40))
+                let block = CGRect(x: c.x - size.width / 2 - 7, y: c.y + dy - 11, width: size.width + 14, height: 22)
+                ctx.fill(Path(roundedRect: block, cornerRadius: Theme.innerCorner), with: .color(fill))
+                ctx.draw(text, at: CGPoint(x: c.x, y: c.y + dy))
+            }
 
             if isSel {
                 let rh = StageGeometry.rotationHandle(viewCorners: pts)
                 var stem = Path(); stem.move(to: rh.anchor); stem.addLine(to: rh.handle)
-                ctx.stroke(stem, with: .color(.white.opacity(0.8)), lineWidth: 1.5)
-                ctx.fill(Path(ellipseIn: CGRect(x: rh.handle.x - 6, y: rh.handle.y - 6, width: 12, height: 12)), with: .color(.white))
+                ctx.stroke(stem, with: .color(Theme.text), lineWidth: 1.5)
+                ctx.fill(Path(ellipseIn: CGRect(x: rh.handle.x - 6, y: rh.handle.y - 6, width: 12, height: 12)), with: .color(Theme.text))
                 ctx.stroke(Path(ellipseIn: CGRect(x: rh.handle.x - 6, y: rh.handle.y - 6, width: 12, height: 12)), with: .color(color), lineWidth: 2)
                 for p in pts {
                     let hr = CGRect(x: p.x - 5, y: p.y - 5, width: 10, height: 10)
-                    ctx.fill(Path(roundedRect: hr, cornerRadius: Theme.smallCorner), with: .color(.white))
-                    ctx.stroke(Path(roundedRect: hr, cornerRadius: Theme.smallCorner), with: .color(color), lineWidth: 2)
+                    ctx.fill(Path(roundedRect: hr, cornerRadius: 2), with: .color(Theme.text))
+                    ctx.stroke(Path(roundedRect: hr, cornerRadius: 2), with: .color(color), lineWidth: 2)
                 }
             }
         }
@@ -468,26 +469,25 @@ private struct StageSidebar: View {
             selectedPanel
             RealWorldPanel(model: model)
             VenueLayoutsPanel(model: model)
-            Text("Drag to move · corner handles resize (⇧ = free aspect) · round handle rotates (snaps to 0/90/180, ⇧ = 15° steps) · arrow keys nudge (⇧ = ×10) · edges snap within 8 px.")
-                .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
+            Text("Drag to move. Corner handles resize (hold ⇧ for a free shape). The round handle rotates and snaps to 0, 90 and 180° (hold ⇧ for 15° steps). Arrow keys nudge (hold ⇧ for ×10). Edges snap within 8 px.")
+                .font(Theme.caption).foregroundStyle(Theme.textDim)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var stagePanel: some View {
         let stage = model.show.stage
-        return Panel("Stage canvas", systemImage: "rectangle.dashed") {
+        return Panel("Stage canvas", systemImage: "rectangle.dashed", tone: stage.enabled ? .accent : .plain) {
             VStack(alignment: .leading, spacing: 8) {
                 FieldRow(label: "Size", labelWidth: 52) {
                     TextField("W", value: model.binding(\.stage.width), format: .number.grouping(.never)).darkField()
-                    Text("×").foregroundStyle(Theme.textFaint)
+                    Text("×").foregroundStyle(Theme.textDim)
                     TextField("H", value: model.binding(\.stage.height), format: .number.grouping(.never)).darkField()
                     Button("Fit") { model.fitStageToRegions() }
                         .buttonStyle(ChipButtonStyle(height: 24)).help("Size the stage to the bounding box of the regions")
                 }
                 if max(stage.width, stage.height) > StageSettings.maxSide {
-                    Label("The renderer caps the longest side at \(String(StageSettings.maxSide)) px.", systemImage: "exclamationmark.triangle.fill")
-                        .font(Theme.ui(10.5, .semibold)).foregroundStyle(Theme.amber)
+                    NoticeBlock(text: "The renderer caps the longest side at \(String(StageSettings.maxSide)) px.")
                 }
                 LabeledPills(label: "Fit", options: FitMode.allCases.map { ($0, $0.rawValue.capitalized) },
                              selection: model.binding(\.stage.fit), labelWidth: 52)
@@ -502,7 +502,7 @@ private struct StageSidebar: View {
                         if model.show.stage.layerMask.indices.contains(i) { model.show.stage.layerMask[i] = on }
                     }
                 }
-                ChipToggle(title: "Live stage preview behind regions", isOn: $showPreview, color: Theme.soft, systemImage: "play.display")
+                SwitchRow(title: "Show the picture behind the regions", isOn: $showPreview)
             }
         }
     }
@@ -513,11 +513,17 @@ private struct StageSidebar: View {
                 ForEach(Array(model.show.screens.enumerated()), id: \.element.id) { i, s in
                     let selected = model.selectedStageScreenID == s.id
                     HStack(spacing: 8) {
-                        RoundedRectangle(cornerRadius: Theme.smallCorner).fill(StagePalette.color(i)).frame(width: 12, height: 12)
+                        // The same colour and number as its region on the canvas.
+                        Text(verbatim: "\(i + 1)").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.onAccent)
+                            .frame(width: 24, height: 24)
+                            .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(StagePalette.color(i)))
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(verbatim: "\(i + 1)  \(s.name)").font(Theme.ui(12, .bold)).foregroundStyle(s.enabled ? Theme.text : Theme.textFaint)
-                            Text(verbatim: "\(s.width)×\(s.height)\(s.enabled ? "" : " · output off")")
-                                .font(Theme.ui(10, .medium).monospacedDigit()).foregroundStyle(Theme.textFaint)
+                            HStack(spacing: 6) {
+                                Text(verbatim: s.name).font(Theme.ui(12, .semibold)).foregroundStyle(s.enabled ? Theme.text : Theme.textDim).lineLimit(1)
+                                if s.isLive { Badge(text: "Live", color: Theme.hot, dot: true) }
+                            }
+                            Text(verbatim: "\(s.width)×\(s.height)\(s.enabled ? "" : ", output off")")
+                                .font(Theme.ui(11, .medium)).foregroundStyle(Theme.textDim)
                         }
                         Spacer()
                         IdentifyButton(model: model, screenID: s.id)
@@ -525,11 +531,11 @@ private struct StageSidebar: View {
                             get: { s.stageRegion != nil },
                             set: { $0 ? model.addToStage(screenID: s.id) : model.removeFromStage(screenID: s.id) }))
                             .toggleStyle(.checkbox)
-                            .font(Theme.ui(11, .semibold))
+                            .font(Theme.ui(11, .medium))
                     }
                     .padding(.horizontal, 8).padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(selected ? Theme.panelRaised : Color.clear))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(selected ? StagePalette.color(i).opacity(0.7) : Color.clear))
+                    .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(selected ? Theme.control : Color.clear))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .contentShape(Rectangle())
                     .onTapGesture { if s.stageRegion != nil { model.selectedStageScreenID = s.id } }
                 }
@@ -540,7 +546,7 @@ private struct StageSidebar: View {
     @ViewBuilder private var selectedPanel: some View {
         if let id = model.selectedStageScreenID, let screen = model.show.screens.first(where: { $0.id == id }),
            let region = screen.stageRegion {
-            Panel("Region · \(screen.name)", systemImage: "selection.pin.in.out") {
+            Panel("Region: \(screen.name)", systemImage: "selection.pin.in.out", tone: .accent) {
                 VStack(alignment: .leading, spacing: 8) {
                     Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                         GridRow {
@@ -558,7 +564,7 @@ private struct StageSidebar: View {
                                         r.angle = a == 0 ? 0 : StageEditMath.normalize(r.angle + a)
                                         model.setStageRegion(screenID: id, r)
                                     }
-                                    .buttonStyle(ChipButtonStyle(height: 24, fontSize: 10.5, fill: true))
+                                    .buttonStyle(ChipButtonStyle(height: 24, fontSize: 11, fill: true))
                                 }
                             }
                         }
@@ -589,24 +595,21 @@ private struct StageSidebar: View {
                     RealSizeFields(model: model, screen: screen, labelWidth: 52)
                     let aspectOff = abs(region.width / max(region.height, 1) - model.lockedAspect(of: screen, region: region)) > 0.01
                     if aspectOff {
-                        Label("Region aspect differs from the screen — content will be stretched on this output.",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(Theme.ui(10.5, .semibold)).foregroundStyle(Theme.amber)
-                            .fixedSize(horizontal: false, vertical: true)
+                        NoticeBlock(text: "The region and the screen have different shapes, so the picture is stretched on this output.")
                     }
                 }
             }
         } else {
             Panel("Region", systemImage: "selection.pin.in.out") {
                 Text("Click a screen on the canvas to edit its position, size and angle.")
-                    .font(Theme.ui(11.5)).foregroundStyle(Theme.textFaint)
+                    .font(Theme.ui(11.5)).foregroundStyle(Theme.textDim)
             }
         }
     }
 
     private func numberField(_ label: String, _ id: UUID, _ kp: WritableKeyPath<StageRegion, Double>, fraction: Int = 0) -> some View {
         HStack(spacing: 5) {
-            Text(label).font(Theme.ui(11, .semibold)).foregroundStyle(Theme.textDim)
+            Text(label).font(Theme.label).foregroundStyle(Theme.textDim)
                 .frame(width: 38, alignment: .leading)
             TextField(label, value: Binding<Double>(
                 get: { model.show.screens.first { $0.id == id }?.stageRegion?[keyPath: kp] ?? 0 },

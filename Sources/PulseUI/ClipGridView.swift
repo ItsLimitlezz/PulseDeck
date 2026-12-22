@@ -29,8 +29,8 @@ struct ClipGridView: View {
                 Group {
                     if editing {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("AUTO VJ POOL").font(Theme.ui(10, .heavy)).tracking(1).foregroundStyle(Theme.accent)
-                            Text(editCols ? "click headers" : "click cells").font(Theme.ui(9, .medium)).foregroundStyle(Theme.textDim)
+                            Text("Auto VJ pool").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.accent)
+                            Text(editCols ? "Click the headers" : "Click the cells").font(Theme.caption).foregroundStyle(Theme.textBody)
                         }
                         .help("Auto VJ pool editing is on while the Auto VJ tab is open. Turn off “Edit pool on the grid” to trigger normally.")
                     } else {
@@ -56,7 +56,8 @@ struct ClipGridView: View {
                 let anySolo = model.show.layers.contains(where: \.solo)
                 let audible = !layer.bypass && (!anySolo || layer.solo)
                 HStack(spacing: Self.spacing) {
-                    LayerHeader(model: model, index: li, layer: layer, isSelected: model.selectedLayer == li)
+                    LayerHeader(model: model, index: li, layer: layer, isSelected: model.selectedLayer == li,
+                                isPlaying: effective.indices.contains(li) && effective[li] != nil)
                         .frame(width: headerWidth, height: cellSize.height)
                     ForEach(0..<Show.columnCount, id: \.self) { slot in
                         let c = first + slot
@@ -95,7 +96,7 @@ private struct LayerCountControl: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text("Layers").font(Theme.ui(11, .semibold)).foregroundStyle(Theme.textDim)
+            Text("Layers").font(Theme.label).foregroundStyle(Theme.textBody)
             Spacer(minLength: 0)
             Button { model.confirmRemoveLayer(model.selectedLayer) } label: { Image(systemName: "minus") }
                 .buttonStyle(ChipButtonStyle(height: 22))
@@ -133,29 +134,29 @@ private struct ColumnHeader: View {
         Button {
             if case .editing = pool { model.toggleColumnInAutoPool(column) } else { model.triggerColumn(column) }
         } label: {
-            VStack(spacing: 1) {
+            VStack(spacing: 0) {
                 HStack(spacing: 4) {
-                    Image(systemName: "play.fill").font(Theme.ui(8, .black))
-                    Text("\(number)").font(Theme.ui(12, .heavy).monospacedDigit())
+                    Image(systemName: "play.fill").font(Theme.ui(8, .semibold))
+                    Text("\(number)").font(Theme.ui(13, .semibold))
                     if hasScene && lookName == nil {
-                        Image(systemName: "wand.and.stars").font(Theme.ui(8, .bold))
+                        Image(systemName: "wand.and.stars").font(Theme.ui(9, .semibold))
                     }
                 }
-                Text(lookName ?? " ")
-                    .font(Theme.ui(8.5, .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .opacity(lookName == nil ? 0 : 0.85)
+                if let lookName {
+                    Text(lookName)
+                        .font(Theme.ui(10.5, .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                        .foregroundStyle(isLive ? Theme.onAccent : Theme.textBody)
+                }
             }
-            .padding(.horizontal, 4)
-            .foregroundStyle(isLive ? Color.black : (hasContent ? Theme.text : Theme.textFaint))
+            .padding(.horizontal, 3)
+            .foregroundStyle(isLive ? Theme.onAccent : (hasContent ? Theme.text : Theme.textDim))
             .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height)
             .background(
                 RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
-                    .fill(isLive ? Theme.accent : (hover ? Theme.panelRaised.opacity(1.4) : Theme.panelRaised))
+                    .fill(isLive ? Theme.accent : (hover ? Theme.controlHover : Theme.control))
             )
-            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner)
-                .strokeBorder(hasScene && !isLive ? Theme.soft.opacity(0.55) : Theme.stroke))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -165,10 +166,10 @@ private struct ColumnHeader: View {
             if hover && hasScene && !pool.isEditing {
                 Button { model.clearColumnScene(column) } label: {
                     Image(systemName: "xmark")
-                        .font(Theme.ui(7.5, .black))
-                        .foregroundStyle(.white)
-                        .frame(width: 14, height: 14)
-                        .background(Circle().fill(Theme.hot))
+                        .font(Theme.ui(8, .semibold))
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(width: 16, height: 16)
+                        .background(Circle().fill(Theme.soft))
                 }
                 .buttonStyle(.plain)
                 .offset(x: 4, y: -4)
@@ -213,31 +214,40 @@ private struct LayerHeader: View {
     let index: Int
     let layer: Layer
     let isSelected: Bool
+    let isPlaying: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 4) {
+        // Cyan title: the layer you are editing. The number turns magenta while the layer has a clip playing.
+        let shape = RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
                 Text("L\(index + 1)")
-                    .font(Theme.ui(10, .black).monospacedDigit())
-                    .foregroundStyle(.black)
-                    .padding(.horizontal, 4).padding(.vertical, 1)
-                    .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(isSelected ? Theme.accent : Theme.textDim))
+                    .font(Theme.ui(11, .semibold))
+                    .foregroundStyle(isSelected && !isPlaying ? Theme.text : Theme.onAccent)
+                    .padding(.horizontal, 5)
+                    .frame(height: 16)
+                    .background(RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous)
+                        .fill(isPlaying ? Theme.playing : (isSelected ? Theme.background : Theme.textDim)))
+                    .accessibilityLabel("Layer \(index + 1)" + (isPlaying ? ", playing" : ""))
                 Text(layer.name)
-                    .font(Theme.ui(12, .bold))
-                    .foregroundStyle(Theme.text)
+                    .font(Theme.ui(12, .semibold))
+                    .foregroundStyle(isSelected ? Theme.onAccent : Theme.text)
                     .lineLimit(1)
                     .layoutPriority(1)
                 Spacer(minLength: 2)
                 Group {
                     if layer.blend != .normal || layer.autoAdvanceBars > 0 {
-                        Text([layer.blend != .normal ? layer.blend.displayName.uppercased() : nil,
-                              layer.autoAdvanceBars > 0 ? "AUTO \(layer.autoAdvanceBars)" : nil].compactMap { $0 }.joined(separator: " · "))
-                            .font(Theme.ui(8, .heavy))
-                            .foregroundStyle(Theme.soft)
+                        Text([layer.blend != .normal ? layer.blend.displayName : nil,
+                              layer.autoAdvanceBars > 0 ? "auto \(layer.autoAdvanceBars)" : nil].compactMap { $0 }.joined(separator: ", "))
+                            .font(Theme.ui(10.5, .medium))
+                            .foregroundStyle(isSelected ? Theme.onAccent : Theme.textBody)
                             .lineLimit(1)
                     }
                 }
             }
+            .padding(.horizontal, 6)
+            .frame(height: 22)
+            .background(isSelected ? Theme.accent : .clear)
             HStack(spacing: 3) {
                 BarSlider("", value: model.layerBinding(index, \.opacity, fallback: 1), range: 0...1, defaultValue: 1,
                           color: Theme.accent, format: BarSlider.percent)
@@ -248,22 +258,15 @@ private struct LayerHeader: View {
                 small("S", on: layer.solo, color: Theme.amber, help: "Solo layer") {
                     model.show.layers[index].solo.toggle()
                 }
-                small("✕", on: false, color: Theme.hot, help: "Clear layer (stop playing)") {
+                small("✕", on: false, color: Theme.soft, help: "Clear layer (stop playing)") {
                     model.clearLayer(index)
                 }
             }
+            .padding(.horizontal, 6)
+            .frame(maxHeight: .infinity)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 6)
-        .frame(maxHeight: .infinity, alignment: .center)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-                .fill(isSelected ? Theme.panelRaised : Theme.panel)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-                .strokeBorder(isSelected ? Theme.accent.opacity(0.6) : Theme.stroke)
-        )
+        .background(Theme.panelRaised)
+        .clipShape(shape)
         .contentShape(Rectangle())
         .onTapGesture { model.selectedLayer = index }
         .rightClickMenu {
@@ -280,15 +283,16 @@ private struct LayerHeader: View {
     private func small(_ t: String, on: Bool, color: Color, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(t)
-                .font(Theme.ui(10.5, .heavy))
-                .foregroundStyle(on ? .black : Theme.textDim)
+                .font(Theme.ui(11, .semibold))
+                .foregroundStyle(on ? Theme.onAccent : Theme.textBody)
                 .frame(width: 20, height: 20)
-                .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(on ? color : Theme.well))
-                .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(on ? color : Theme.stroke))
+                .background(RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous).fill(on ? color : Theme.control))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(help)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -316,18 +320,17 @@ struct CellView: View {
                 ClipArtwork(clip: clip, thumbnail: thumbnail(clip))
                 labels(clip)
             } else {
-                RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.well)
+                Theme.well
                 Image(systemName: "plus")
-                    .font(Theme.ui(14, .bold))
-                    .foregroundStyle(Theme.textFaint.opacity(hover || dropTargeted ? 1 : 0.35))
+                    .font(Theme.ui(14, .semibold))
+                    .foregroundStyle(hover || dropTargeted ? Theme.accent : Theme.textDim.opacity(0.4))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
         .overlay { border }
         .overlay {
             if isPlaying { MeterView<PulseBorderNSView>(frames: model.audio.frames).allowsHitTesting(false) }
         }
-        .shadow(color: isPlaying ? Theme.accent.opacity(0.55) : .clear, radius: 8)
         .brightness(hover && clip != nil ? 0.06 : 0)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
@@ -365,59 +368,61 @@ struct CellView: View {
         return thumb?.path == ref.path ? thumb?.image : ThumbnailCache.shared.cached(ref)
     }
 
+    /// Magenta frame: playing. Cyan frame: selected (inside the magenta one when both).
     @ViewBuilder private var border: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
         if dropTargeted {
             shape.strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
         } else if isPlaying {
-            shape.strokeBorder(Theme.accent, lineWidth: 2.5)
+            shape.strokeBorder(Theme.playing, lineWidth: 2.5)
         } else if isTriggerOrigin && clip != nil {
-            shape.strokeBorder(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            shape.strokeBorder(Theme.playing, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         } else if isSelected {
-            shape.strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5)
-        } else {
-            shape.strokeBorder(clip?.content.generator?.isLight == true ? Theme.amber.opacity(0.35) : Theme.stroke)
+            shape.strokeBorder(Theme.accent, lineWidth: 2)
+        } else if clip == nil {
+            shape.strokeBorder(Theme.stroke)
         }
         if isSelected && (isPlaying || isTriggerOrigin) {
-            shape.inset(by: 3).strokeBorder(Color.white.opacity(0.8), lineWidth: 1)
+            shape.inset(by: 4.5).strokeBorder(Theme.accent, lineWidth: 2)
         }
     }
 
     private func labels(_ clip: Clip) -> some View {
         GeometryReader { geo in
-            // Small cells keep the artwork and the name (on two lines if needed); the border already shows what plays.
+            // Small cells keep the artwork and the name (on two lines if needed).
             let small = geo.size.width < 72
             let name = Self.shortName(clip)
             VStack(spacing: 0) {
-                if !small && !pool.isEditing {   // the AUTO tag takes the top edge while editing the pool
+                if !small && !pool.isEditing {   // the pool tag takes the top edge while editing the pool
+                    let light = clip.content.generator?.isLight == true
                     Text(Self.badge(clip))
-                        .font(Theme.ui(8, .heavy)).tracking(0.6)
+                        .font(Theme.ui(10, .medium))
                         .lineLimit(1).fixedSize()
-                        .foregroundStyle(clip.content.generator?.isLight == true ? Color.black : Theme.text)
-                        .padding(.horizontal, 4).padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(
-                            clip.content.generator?.isLight == true ? Theme.amber : Color.black.opacity(0.55)))
+                        .foregroundStyle(light ? Theme.onAccent : Theme.text)
+                        .padding(.horizontal, 5)
+                        .frame(height: 15)
+                        .background(RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous)
+                            .fill(light ? Theme.amber : Theme.background.opacity(0.75)))
+                        .padding(5)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 3) {
+                // The name sits on a block of its own: near-black at rest, solid magenta while the clip plays.
+                HStack(spacing: 4) {
                     if isPlaying && !small {
-                        Image(systemName: "play.fill").font(Theme.ui(8, .black)).foregroundStyle(Theme.accent)
+                        Image(systemName: "play.fill").font(Theme.ui(8, .semibold))
                     }
                     Text(name)
-                        .font(Theme.ui(small ? 9 : 11, .bold))
-                        .foregroundStyle(.white)
-                        .lineLimit(small && name.contains(" ") ? 2 : 1).minimumScaleFactor(0.65)
+                        .font(Theme.ui(small ? 10 : 11.5, isPlaying ? .semibold : .medium))
+                        .lineLimit(small && name.contains(" ") ? 2 : 1).minimumScaleFactor(0.8)
                         .lineSpacing(-2)
-                        .shadow(color: .black, radius: 2)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, small ? 0 : 2)
-            }
-            .padding(small ? 4 : 5)
-            .background(alignment: .bottom) {
-                LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 26)
+                .foregroundStyle(isPlaying ? Theme.onAccent : Theme.text)
+                .padding(.horizontal, small ? 5 : 7)
+                .padding(.top, 2)
+                .padding(.bottom, isPlaying ? 4 : 3)   // clears the frame
+                .background(isPlaying ? Theme.playing : Theme.background.opacity(0.75))
             }
         }
         .allowsHitTesting(false)
@@ -431,9 +436,9 @@ struct CellView: View {
 
     static func badge(_ clip: Clip) -> String {
         switch clip.content {
-        case .video: "VIDEO"
-        case .image: "IMAGE"
-        case .generator(let g): g.isLight ? "LIGHT" : (g.isTechno ? "TECHNO" : (g.isGenre ? "GENRE" : "GEN"))
+        case .video: "Video"
+        case .image: "Image"
+        case .generator(let g): g.isLight ? "Light" : (g.isTechno ? "Techno" : (g.isGenre ? "Genre" : "Visual"))
         }
     }
 
@@ -645,22 +650,22 @@ struct PoolBadge: View {
     var body: some View {
         switch mark {
         case .editing(true):
-            HStack(spacing: 2) {
-                Image(systemName: "checkmark").font(Theme.ui(7, .black))
-                Text("AUTO").font(Theme.ui(7.5, .black))
+            HStack(spacing: 3) {
+                Image(systemName: "checkmark").font(Theme.ui(8, .semibold))
+                Text("Auto").font(Theme.ui(10, .semibold))
             }
-            .foregroundStyle(.black)
-            .padding(.horizontal, 4).padding(.vertical, 1.5)
-            .background(Capsule().fill(Theme.accent))
-            .shadow(color: .black.opacity(0.5), radius: 2)
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 5)
+            .frame(height: 15)
+            .background(RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous).fill(Theme.accent))
             .allowsHitTesting(false)
         case .editing(false):
-            Image(systemName: "circle").font(Theme.ui(9, .bold)).foregroundStyle(Theme.textDim)
+            Image(systemName: "circle").font(Theme.ui(10, .semibold)).foregroundStyle(Theme.text)
                 .allowsHitTesting(false)
         case .marked(true):
-            Circle().fill(Theme.accent).frame(width: 5, height: 5)
-                .shadow(color: Theme.accent, radius: 2)
+            Circle().fill(Theme.accent).frame(width: 7, height: 7)
                 .padding(2)
+                .background(Circle().fill(Theme.background))
                 .allowsHitTesting(false)
                 .help("In the Auto VJ pool")
         default:
