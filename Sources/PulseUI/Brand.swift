@@ -134,7 +134,8 @@ extension Brand {
     /// Near-black title bar: the lockup and show name on the left, "Live" on the right while an output is fullscreen.
     @MainActor
     static func dressWindow(_ window: NSWindow?, model: AppModel) {
-        guard let window, !window.titlebarAccessoryViewControllers.contains(where: { $0.identifier == accessoryID }) else { return }
+        guard let window, window.styleMask.contains(.titled),   // off-screen renders have no title bar
+              !window.titlebarAccessoryViewControllers.contains(where: { $0.identifier == accessoryID }) else { return }
         // SwiftUI finishes configuring the window after the view lands in it, so style it on the next turn. It also
         // shows the title again whenever its content changes shape; the lockup replaces it, so keep it hidden.
         DispatchQueue.main.async {
