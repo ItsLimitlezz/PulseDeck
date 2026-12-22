@@ -45,7 +45,7 @@ private struct MicGainEditor: View {
         let auto = model.show.audio.micAutoGain
         VStack(alignment: .leading, spacing: 10) {
             Text("Microphone gain")
-                .font(Theme.ui(13, .bold))
+                .font(Theme.panelTitle)
                 .foregroundStyle(Theme.text)
             MeterView<MicLevelNSView>(frames: model.audio.frames)
                 .frame(height: 24)
@@ -109,22 +109,15 @@ final class MicLevelNSView: DisplayLinkedView {
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let f = frame0
-        let lampWidth: CGFloat = 6, gap: CGFloat = 3, barHeight: CGFloat = 8
+        let lampWidth: CGFloat = 8, gap: CGFloat = 3, barHeight: CGFloat = 10
         let y = (bounds.height - barHeight) / 2
         let bar = CGRect(x: 0, y: y, width: max(0, bounds.width - lampWidth - gap), height: barHeight)
-        ctx.setFillColor(MeterColors.well.cgColor)
-        ctx.fill(bar)
+        ctx.fillBlock(bar, MeterColors.control, radius: 3)
         let level = fraction(f)
         // Amber from −6 dBFS: close to the top, still fine.
-        let color = f.inputPeakDb > -6 ? MeterColors.amber : MeterColors.green
-        ctx.setFillColor(color.cgColor)
-        ctx.fill(CGRect(x: bar.minX, y: bar.minY, width: bar.width * level, height: bar.height))
-        ctx.setStrokeColor(MeterColors.stroke.cgColor)
-        ctx.setLineWidth(1)
-        ctx.stroke(bar.insetBy(dx: 0.5, dy: 0.5))
+        let color = f.inputPeakDb > -6 ? MeterColors.amber : MeterColors.accent
+        ctx.fillBlock(CGRect(x: bar.minX, y: bar.minY, width: bar.width * level, height: bar.height), color, radius: 3)
         let lamp = CGRect(x: bounds.width - lampWidth, y: y, width: lampWidth, height: barHeight)
-        ctx.setFillColor(Self.isClipping(f, HostClock.now()) ? MeterColors.red.cgColor : MeterColors.well.cgColor)
-        ctx.fill(lamp)
-        ctx.stroke(lamp.insetBy(dx: 0.5, dy: 0.5))
+        ctx.fillBlock(lamp, Self.isClipping(f, HostClock.now()) ? MeterColors.red : MeterColors.control, radius: 3)
     }
 }

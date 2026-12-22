@@ -125,13 +125,6 @@ struct BrandLockup: View {
     }
 }
 
-// MARK: - Ground
-
-/// The ground of the control window: plain void.
-struct GridStage: View {
-    var body: some View { Theme.background.accessibilityHidden(true) }
-}
-
 // MARK: - Title bar
 
 extension Brand {
