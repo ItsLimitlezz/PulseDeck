@@ -25,9 +25,12 @@ struct ScreensPanel: View {
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
             }
+            if !model.show.screens.isEmpty { IdentifyAllButton(model: model) }
             StageSummaryCard(model: model)
+            VenueLayoutMenu(model: model)
+            StageNoticeView(model: model)
             ForEach(model.show.screens) { screen in
-                ScreenCard(model: model, screen: screen, expanded: model.expandedScreenID == screen.id)
+                ScreenCard(model: model, screen: screen, number: model.screenNumber(screen.id) ?? 0, expanded: model.expandedScreenID == screen.id)
             }
             if model.show.screens.isEmpty {
                 Text("No outputs. Add one to start sending visuals to a display or window.")
@@ -44,6 +47,7 @@ struct ScreensPanel: View {
 private struct ScreenCard: View {
     let model: AppModel
     let screen: ScreenConfig
+    let number: Int
     let expanded: Bool
 
     private var id: UUID { screen.id }
@@ -78,7 +82,7 @@ private struct ScreenCard: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
-                    Text(screen.name).font(Theme.ui(12.5, .bold)).foregroundStyle(Theme.text).lineLimit(1)
+                    Text(verbatim: "\(number)  \(screen.name)").font(Theme.ui(12.5, .bold)).foregroundStyle(Theme.text).lineLimit(1)
                     if screen.wall.enabled { tag("WALL \(screen.wall.columns)×\(screen.wall.rows)", Theme.soft) }
                     if screen.led.enabled { tag("LED", Theme.amber) }
                     if screen.fullscreen { tag("FULL", Theme.accent) }
@@ -90,6 +94,7 @@ private struct ScreenCard: View {
                     .foregroundStyle(Theme.textFaint).lineLimit(1)
             }
             Spacer(minLength: 4)
+            IdentifyButton(model: model, screenID: id)
             Image(systemName: "chevron.down")
                 .font(Theme.ui(11, .bold))
                 .foregroundStyle(Theme.textDim)
@@ -155,6 +160,7 @@ private struct ScreenCard: View {
             }
             LabeledPills(label: "Rotation", options: OutputRotation.allCases.map { ($0, "\($0.rawValue)°") },
                          selection: model.screenBinding(id, \.rotation, fallback: .r0), labelWidth: 70)
+            RealSizeFields(model: model, screen: screen)
             FieldRow(label: "Stage", labelWidth: 70) {
                 Toggle("On stage", isOn: Binding(
                     get: { screen.stageRegion != nil },

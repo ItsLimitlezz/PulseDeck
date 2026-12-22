@@ -60,6 +60,12 @@ struct StageEditorView: View {
                     .buttonStyle(ChipButtonStyle(height: 28))
                     .help(help(mode))
             }
+            Button { model.matchRealWorldSize() } label: { Label("Match real-world size", systemImage: "ruler") }
+                .buttonStyle(ChipButtonStyle(height: 28))
+                .help("Scale the screens by their physical size and gaps, keeping their current arrangement")
+            Button { model.setIdentifyAll(!model.testPattern.isOn) } label: { Label("Identify", systemImage: "viewfinder") }
+                .buttonStyle(ChipButtonStyle(isOn: model.testPattern.isOn, height: 28))
+                .help("Show a test pattern with each screen's number and one continuous grid on the outputs (⇧⌘I)")
         }
     }
 
@@ -320,11 +326,12 @@ private struct StageCanvas: View {
             ctx.stroke(top, with: .color(color), lineWidth: isSel ? 4 : 3)
 
             let c = CGPoint(x: (pts[0].x + pts[2].x) / 2, y: (pts[0].y + pts[2].y) / 2)
-            ctx.draw(Text(item.screen.name).font(Theme.ui(13, .heavy)).foregroundStyle(.white),
+            ctx.draw(Text(verbatim: "\(item.index + 1)  \(item.screen.name)").font(Theme.ui(13, .heavy)).foregroundStyle(.white),
                      at: CGPoint(x: c.x, y: c.y - 9))
             let r = item.region
-            var detail = "\(item.screen.width)×\(item.screen.height)"
-            if abs(r.width - Double(item.screen.width)) > 0.5 || abs(r.height - Double(item.screen.height)) > 0.5 {
+            let px = item.screen.contentPixelSize
+            var detail = "\(px.width)×\(px.height)"
+            if abs(r.width - Double(px.width)) > 0.5 || abs(r.height - Double(px.height)) > 0.5 {
                 detail += " → \(Int(r.width.rounded()))×\(Int(r.height.rounded()))"
             }
             if abs(r.angle) > 0.01 { detail += String(format: " · %.0f°", r.angle) }
@@ -442,7 +449,7 @@ private struct StageCanvas: View {
         }
         guides = gs
         let screen = model.show.screens.first { $0.id == screenID }
-        let aspect = screen.map { Double($0.width) / Double(max($0.height, 1)) } ?? 16.0 / 9.0
+        let aspect = screen.map { model.lockedAspect(of: $0, region: start) } ?? 16.0 / 9.0
         return StageEditMath.resize(start, corner: corner, to: p, lockAspect: !freeAspect, aspect: aspect)
     }
 }
@@ -455,9 +462,12 @@ private struct StageSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            StageNoticeView(model: model)
             stagePanel
             screensPanel
             selectedPanel
+            RealWorldPanel(model: model)
+            VenueLayoutsPanel(model: model)
             Text("Drag to move · corner handles resize (⇧ = free aspect) · round handle rotates (snaps to 0/90/180, ⇧ = 15° steps) · arrow keys nudge (⇧ = ×10) · edges snap within 8 px.")
                 .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                 .fixedSize(horizontal: false, vertical: true)
@@ -475,8 +485,8 @@ private struct StageSidebar: View {
                     Button("Fit") { model.fitStageToRegions() }
                         .buttonStyle(ChipButtonStyle(height: 24)).help("Size the stage to the bounding box of the regions")
                 }
-                if max(stage.width, stage.height) > 8192 {
-                    Label("The renderer caps the longest side at 8192 px.", systemImage: "exclamationmark.triangle.fill")
+                if max(stage.width, stage.height) > StageSettings.maxSide {
+                    Label("The renderer caps the longest side at \(String(StageSettings.maxSide)) px.", systemImage: "exclamationmark.triangle.fill")
                         .font(Theme.ui(10.5, .semibold)).foregroundStyle(Theme.amber)
                 }
                 LabeledPills(label: "Fit", options: FitMode.allCases.map { ($0, $0.rawValue.capitalized) },
@@ -505,11 +515,12 @@ private struct StageSidebar: View {
                     HStack(spacing: 8) {
                         RoundedRectangle(cornerRadius: Theme.smallCorner).fill(StagePalette.color(i)).frame(width: 12, height: 12)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(s.name).font(Theme.ui(12, .bold)).foregroundStyle(s.enabled ? Theme.text : Theme.textFaint)
+                            Text(verbatim: "\(i + 1)  \(s.name)").font(Theme.ui(12, .bold)).foregroundStyle(s.enabled ? Theme.text : Theme.textFaint)
                             Text(verbatim: "\(s.width)×\(s.height)\(s.enabled ? "" : " · output off")")
                                 .font(Theme.ui(10, .medium).monospacedDigit()).foregroundStyle(Theme.textFaint)
                         }
                         Spacer()
+                        IdentifyButton(model: model, screenID: s.id)
                         Toggle("On stage", isOn: Binding(
                             get: { s.stageRegion != nil },
                             set: { $0 ? model.addToStage(screenID: s.id) : model.removeFromStage(screenID: s.id) }))
@@ -556,7 +567,8 @@ private struct StageSidebar: View {
                         Button("Native size") {
                             var r = region
                             let c = r.center
-                            r.width = Double(screen.width); r.height = Double(screen.height)
+                            let px = screen.contentPixelSize
+                            r.width = Double(px.width); r.height = Double(px.height)
                             r.x = c.x - r.width / 2; r.y = c.y - r.height / 2
                             model.setStageRegion(screenID: id, r)
                         }
@@ -565,7 +577,8 @@ private struct StageSidebar: View {
                         Button("Match aspect") {
                             var r = region
                             let c = r.center
-                            r.height = r.width * Double(screen.height) / Double(max(screen.width, 1))
+                            let px = screen.contentPixelSize
+                            r.height = r.width * Double(px.height) / Double(max(px.width, 1))
                             r.y = c.y - r.height / 2
                             model.setStageRegion(screenID: id, r)
                         }
@@ -573,7 +586,8 @@ private struct StageSidebar: View {
                         Button("Remove") { model.removeFromStage(screenID: id) }
                             .buttonStyle(ChipButtonStyle(color: Theme.red, height: 24, fill: true))
                     }
-                    let aspectOff = abs(region.width / max(region.height, 1) - screen.aspect) > 0.01
+                    RealSizeFields(model: model, screen: screen, labelWidth: 52)
+                    let aspectOff = abs(region.width / max(region.height, 1) - model.lockedAspect(of: screen, region: region)) > 0.01
                     if aspectOff {
                         Label("Region aspect differs from the screen — content will be stretched on this output.",
                               systemImage: "exclamationmark.triangle.fill")

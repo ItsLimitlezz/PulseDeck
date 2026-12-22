@@ -92,6 +92,9 @@ public protocol RenderEngineProtocol: AnyObject {
     func makePreviewView() -> NSView
     func setPreviewScreen(_ id: UUID?)
 
+    /// Outputs that show the identification test pattern instead of the show (blackout still wins).
+    func setTestPattern(_ state: TestPatternState)
+
     var stats: RenderStats { get }
 
     /// Events from output windows (Esc, close, display changes). Delivered on the main actor.
@@ -115,8 +118,11 @@ public struct DisplayInfo: Sendable, Identifiable, Hashable {
     public var isMain: Bool
     /// Stays with the physical monitor across reboots and re-plugging (unlike `id`).
     public var uuid: String?
+    /// Picture area in mm as the display reports it, in its current orientation. nil = not reported or not credible.
+    public var panelSize: PhysicalSize?
 
-    public init(id: UInt32, name: String, frame: CGRect, pixelWidth: Int, pixelHeight: Int, isMain: Bool, uuid: String? = nil) {
+    public init(id: UInt32, name: String, frame: CGRect, pixelWidth: Int, pixelHeight: Int, isMain: Bool, uuid: String? = nil,
+                panelSize: PhysicalSize? = nil) {
         self.id = id
         self.name = name
         self.frame = frame
@@ -124,6 +130,7 @@ public struct DisplayInfo: Sendable, Identifiable, Hashable {
         self.pixelHeight = pixelHeight
         self.isMain = isMain
         self.uuid = uuid
+        self.panelSize = panelSize
     }
 
     @MainActor
@@ -132,6 +139,7 @@ public struct DisplayInfo: Sendable, Identifiable, Hashable {
             guard let num = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
             let id = num.uint32Value
             let scale = screen.backingScaleFactor
+            let mm = CGDisplayScreenSize(id)
             return DisplayInfo(
                 id: id,
                 name: screen.localizedName,
@@ -139,7 +147,9 @@ public struct DisplayInfo: Sendable, Identifiable, Hashable {
                 pixelWidth: Int(screen.frame.width * scale),
                 pixelHeight: Int(screen.frame.height * scale),
                 isMain: CGMainDisplayID() == id,
-                uuid: CGDisplayCreateUUIDFromDisplayID(id).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }
+                uuid: CGDisplayCreateUUIDFromDisplayID(id).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String },
+                panelSize: PhysicalSize.plausible(widthMM: mm.width, heightMM: mm.height, pixelWidth: Int(screen.frame.width * scale),
+                                                  pixelHeight: Int(screen.frame.height * scale))
             )
         }
     }

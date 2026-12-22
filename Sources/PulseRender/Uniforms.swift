@@ -138,6 +138,32 @@ struct StageU {
     var pad: SIMD2<Float> = .zero
 }
 
+/// Identification test pattern (`PatternU`). 112 bytes.
+struct PatternU {
+    /// Content uv → grid space (stage or content pixels, origin in the middle): g = (m.x·u + m.z·v, m.y·u + m.w·v) + t.
+    var m: SIMD4<Float> = SIMD4(1, 0, 0, 1)
+    /// Wall tile pitch (x, y) and size (z, w) in content pixels.
+    var tile: SIMD4<Float> = .zero
+    /// Label plate: centre (x, y) from the tile's middle and size (z, w), in the tile's upright frame.
+    var plate: SIMD4<Float> = .zero
+    var t: SIMD2<Float> = .zero
+    var res: SIMD2<Float> = .zero
+    /// Half the stage / canvas size in grid space.
+    var half: SIMD2<Float> = .zero
+    var cell: Float = 100
+    /// 0 = black (blackout).
+    var gain: Float = 1
+    var columns: Int32 = 1
+    var rows: Int32 = 1
+    /// Clockwise quarter turns from the tile's own top to upright.
+    var quarter: Int32 = 0
+    /// 1 = several screens or tiles share the grid: draw the diagonals that cross all of them.
+    var shared: Int32 = 0
+    /// 1 = magenta leads, 0 = cyan leads.
+    var magenta: Int32 = 0
+    var pad0: Int32 = 0
+}
+
 /// Preview outline overlay (`OutlineU`). 32 bytes.
 struct OutlineU {
     var dst: SIMD4<Float> = SIMD4(0, 0, 1, 1)

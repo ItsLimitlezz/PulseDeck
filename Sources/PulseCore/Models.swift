@@ -650,6 +650,8 @@ public struct ScreenConfig: Codable, Sendable, Equatable, Identifiable {
     /// layerMask are then ignored (the stage's are used), while `rotation` and
     /// `led` still apply on output.
     public var stageRegion: StageRegion? = nil
+    /// Picture size typed in by the user (nil = use what the display reports, see `realWorldSize`).
+    public var physicalSize: PhysicalSize? = nil
 
     public init(name: String, width: Int, height: Int) {
         self.name = name
@@ -679,6 +681,7 @@ public struct ScreenConfig: Codable, Sendable, Equatable, Identifiable {
         led = try c.decodeIfPresent(LEDWallSettings.self, forKey: .led) ?? d.led
         wall = try c.decodeIfPresent(WallSettings.self, forKey: .wall) ?? d.wall
         stageRegion = try c.decodeIfPresent(StageRegion.self, forKey: .stageRegion)
+        physicalSize = try c.decodeIfPresent(PhysicalSize.self, forKey: .physicalSize)
     }
 
     public var aspect: Double { Double(width) / Double(max(height, 1)) }

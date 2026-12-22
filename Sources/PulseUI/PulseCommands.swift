@@ -76,6 +76,12 @@ public struct PulseCommands: Commands {
             }
             Button("Stage Editor") { model.stageEditorOpen.toggle() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
+            Button(model.testPattern.isOn ? "Stop Identifying Screens" : "Identify Screens") { model.setIdentifyAll(!model.testPattern.isOn) }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+            Menu("Apply Venue Layout") {
+                ForEach(model.venueLayouts) { v in Button(v.name) { model.applyVenueLayout(id: v.id) } }
+            }
+            .disabled(model.venueLayouts.isEmpty)
             Menu("Add Output") {
                 ForEach(ResolutionPreset.all) { p in Button(p.name) { model.addScreen(preset: p); model.rightTab = .screens } }
             }
