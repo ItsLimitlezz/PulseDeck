@@ -102,6 +102,8 @@ public final class RenderEngine: RenderEngineProtocol {
         core.state.setPreview(id)
     }
 
+    public func setTestPattern(_ state: TestPatternState) { core.state.setTestPattern(state) }
+
     public var stats: RenderStats { core.stats.snapshot() }
 
     /// The zero UUID (`RenderEngine.stagePreviewID`) returns the whole stage canvas (no outlines).
@@ -119,7 +121,8 @@ public final class RenderEngine: RenderEngineProtocol {
         guard let renderer = core.registry.renderer(screenID) else { return nil }
         return renderer.snapshot(show: show, screen: screen, frame: core.frames.latest(),
                                  flashTime: core.state.flashTime.load(),
-                                 mapping: core.mapping(for: screen, in: show))
+                                 mapping: core.mapping(for: screen, in: show),
+                                 pattern: core.pattern(for: screen, in: snap))
     }
 
     /// GPU milliseconds of the last `snapshot(screenID:)` command buffer (render + blit). Diagnostics / benchmarks.

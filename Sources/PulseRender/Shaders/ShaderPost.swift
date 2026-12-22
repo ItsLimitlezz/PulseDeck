@@ -354,6 +354,72 @@ fragment float4 stage_sample_frag(VOut in [[stage_in]], constant StageU& u [[buf
     return float4(src.sample(linClamp, s).rgb, 1.0);
 }
 
+// ---------------------------------------------------------------- identification test pattern
+// Static by design: no time, beat or audio input.
+static inline float patLine(float distPx, float width) { return saturate(width * 0.5 - distPx + 0.5); }
+
+fragment float4 test_pattern_frag(VOut in [[stage_in]], constant PatternU& u [[buffer(0)]],
+                                  texture2d_array<float> labels [[texture(0)]]) {
+    const float3 ground = float3(11.0, 12.0, 14.0) / 255.0;
+    const float3 cyan = float3(57.0, 231.0, 255.0) / 255.0, magenta = float3(255.0, 0.0, 184.0) / 255.0;
+    float3 lead = u.magenta != 0 ? magenta : cyan, other = u.magenta != 0 ? cyan : magenta;
+
+    // Which tile, and where in it (d = pixels from its middle). The strips behind the bezels stay black.
+    float2 px = in.uv * u.res, size = u.tile.zw;
+    float2 idx = clamp(floor(px / max(u.tile.xy, float2(1.0))), float2(0.0), float2(u.columns - 1, u.rows - 1));
+    float2 origin = idx * u.tile.xy, d = px - origin - size * 0.5;
+    if (any(abs(d) > size * 0.5 + 0.01)) { return float4(0.0, 0.0, 0.0, 1.0); }
+    float m = min(size.x, size.y), w = max(1.0, m / 720.0);          // line unit in pixels
+
+    // Grid space (continuous across screens and tiles); `per` = grid units per pixel along x and y.
+    float2 g = float2(u.m.x * in.uv.x + u.m.z * in.uv.y, u.m.y * in.uv.x + u.m.w * in.uv.y) + u.t;
+    float2 per = max(float2(length(float2(u.m.x / u.res.x, u.m.z / u.res.y)), length(float2(u.m.y / u.res.x, u.m.w / u.res.y))), float2(1e-6));
+    float3 c = ground;
+    if (all(abs(g) <= u.half_ + per)) {
+        float2 k = g / u.cell;
+        float2 minor = abs(k - round(k)) * u.cell / per;
+        float2 major = abs(k / 4.0 - round(k / 4.0)) * 4.0 * u.cell / per;
+        c = mix(c, lead, 0.4 * patLine(min(minor.x, minor.y), w));
+        c = mix(c, lead, 0.85 * patLine(min(major.x, major.y), 1.5 * w));
+        if (u.shared != 0) {
+            float2 h = u.half_;
+            float diag = min(abs(g.x * h.y - g.y * h.x), abs(g.x * h.y + g.y * h.x)) / length(h) / sqrt(per.x * per.y);
+            c = mix(c, float3(0.95), patLine(diag, 1.5 * w));
+        }
+    }
+
+    // Circle in grid space: an oval on the wall means a wrong shape somewhere.
+    float2 cu = (origin + size * 0.5) / u.res;
+    float2 gc = float2(u.m.x * cu.x + u.m.z * cu.y, u.m.y * cu.x + u.m.w * cu.y) + u.t;
+    float gw = length(u.m.xy) * size.x / u.res.x, gh = length(u.m.zw) * size.y / u.res.y;
+    float r = length(g - gc);
+    c = mix(c, other, patLine(abs(r - 0.46 * min(gw, gh)) / sqrt(per.x * per.y), 3.0 * w));
+
+    // Centre cross and border, in screen pixels.
+    c = mix(c, other, patLine(min(abs(d.x), abs(d.y)), 2.0 * w));
+    float2 e = size * 0.5 - abs(d);
+    float edge = min(e.x, e.y);
+    c = mix(c, lead, saturate(4.0 * w - edge + 0.5));
+
+    // Upright frame: arrow to the top, filled corner at the top left, label.
+    float2 v = d, hv = size * 0.5;
+    if (u.quarter == 1) { v = float2(-d.y, d.x); hv = hv.yx; }
+    else if (u.quarter == 2) { v = -d; }
+    else if (u.quarter == 3) { v = float2(d.y, -d.x); hv = hv.yx; }
+    float2 a = float2(v.x, v.y + hv.y - 0.065 * m);                  // from the tip, down
+    float head = 0.09 * m;
+    bool arrow = (a.y >= 0.0 && a.y <= head && abs(a.x) <= a.y * 0.8) || (a.y > head && a.y <= head * 1.8 && abs(a.x) <= 0.022 * m);
+    if (arrow) { c = other; }
+    float2 corner = v + hv;
+    if (max(corner.x, corner.y) < 0.075 * m) { c = lead; }
+
+    float2 l = (v - u.plate.xy) / u.plate.zw + 0.5;
+    if (all(l >= 0.0) && all(l <= 1.0)) {
+        c = labels.sample(linClamp, l, uint(idx.y) * uint(u.columns) + uint(idx.x)).rgb;
+    }
+    return float4(c * u.gain, 1.0);
+}
+
 // Preview only: 1-px outlines of every mapped region over the stage canvas.
 fragment float4 outline_frag(VOut in [[stage_in]], constant OutlineU& u [[buffer(0)]],
                              constant RegionInv* r [[buffer(1)]]) {

@@ -24,6 +24,7 @@ final class GPUContext: @unchecked Sendable {
     let bloomBlurPipeline: MTLRenderPipelineState
     /// Alpha-blended (preview overlay only).
     let outlinePipeline: MTLRenderPipelineState
+    let testPatternPipeline: MTLRenderPipelineState
     let textureCache: CVMetalTextureCache
 
     init() throws {
@@ -58,6 +59,7 @@ final class GPUContext: @unchecked Sendable {
         specs.append(Spec(fragment: "outline_frag", formats: single, blended: true))
         specs.append(Spec(fragment: "bloom_down_frag", formats: single))
         specs.append(Spec(fragment: "bloom_blur_frag", formats: single))
+        specs.append(Spec(fragment: "test_pattern_frag", formats: single))
 
         guard let vertex = library.makeFunction(name: "fullscreen_vertex") else {
             throw RenderEngineError.pipeline(function: "fullscreen_vertex", message: "function not found")
@@ -118,6 +120,7 @@ final class GPUContext: @unchecked Sendable {
         outlinePipeline = states[g + 5]
         bloomDownPipeline = states[g + 6]
         bloomBlurPipeline = states[g + 7]
+        testPatternPipeline = states[g + 8]
 
         var cache: CVMetalTextureCache?
         CVMetalTextureCacheCreate(kCFAllocatorDefault, nil, device, nil, &cache)

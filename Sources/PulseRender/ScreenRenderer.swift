@@ -67,6 +67,9 @@ final class ScreenRenderer: @unchecked Sendable {
     private var lastOutput: MTLTexture?
     private var lastTime: Double = -.infinity
     private var lastWall: Double = -.infinity
+    /// The test pattern in `lastOutput` (nil = the show), and its rasterized labels.
+    private var lastPattern: TestPatternSpec?
+    private var labels: (key: TestPatternSpec.LabelKey, texture: MTLTexture)?
 
     init(id: UUID, gpu: GPUContext, media: MediaManager, playheads: Playheads, stats: StatsCollector,
          startTime: Double, ringCount: Int = 1) {
@@ -98,15 +101,17 @@ final class ScreenRenderer: @unchecked Sendable {
     /// the final content texture. A non-primary caller (the preview) reuses the
     /// frame the output just rendered instead of rendering it twice.
     func encode(into cb: MTLCommandBuffer, show: Show, screen: ScreenConfig, frame: AudioFrame,
-                flashTime: Double, time t: Double, primary: Bool, mapping: StageMapping? = nil) -> MTLTexture? {
+                flashTime: Double, time t: Double, primary: Bool, mapping: StageMapping? = nil,
+                pattern: TestPatternSpec? = nil) -> MTLTexture? {
         lock.lock()
         defer { lock.unlock() }
         let size = ScreenRenderer.contentSize(screen)
         if !primary, let last = lastOutput, size.width == width, size.height == height,
-           abs(t - lastTime) < 0.034 {
+           abs(t - lastTime) < 0.034, lastPattern == pattern {
             return last
         }
-        return renderLocked(cb, show: show, screen: screen, frame: frame, flashTime: flashTime, t: t, mapping: mapping)
+        return renderLocked(cb, show: show, screen: screen, frame: frame, flashTime: flashTime, t: t, mapping: mapping,
+                            pattern: pattern)
     }
 
     /// Stage renderer: the stage frame for presentation time `t`. Renders a new
@@ -139,16 +144,17 @@ final class ScreenRenderer: @unchecked Sendable {
 
     /// Last content frame as a CGImage (renders one now if nothing recent). Slow; diagnostics only.
     func snapshot(show: Show, screen: ScreenConfig, frame: AudioFrame, flashTime: Double,
-                  mapping: StageMapping? = nil) -> CGImage? {
+                  mapping: StageMapping? = nil, pattern: TestPatternSpec? = nil) -> CGImage? {
         guard let cb = gpu.queue.makeCommandBuffer() else { return nil }
         cb.label = "snapshot"
         lock.lock()
         let now = HostClock.now()
         let size = ScreenRenderer.contentSize(screen)
         var tex = lastOutput
-        if tex == nil || now - lastWall > 0.04 || size.width != width || size.height != height {
+        if tex == nil || now - lastWall > 0.04 || size.width != width || size.height != height
+            || lastPattern != pattern {
             tex = renderLocked(cb, show: show, screen: screen, frame: frame, flashTime: flashTime, t: now,
-                               mapping: mapping)
+                               mapping: mapping, pattern: pattern)
         }
         var staging: MTLTexture?
         if let tex {
@@ -200,7 +206,7 @@ final class ScreenRenderer: @unchecked Sendable {
     }
 
     private func renderLocked(_ cb: MTLCommandBuffer, show: Show, screen: ScreenConfig, frame: AudioFrame,
-                              flashTime: Double, t: Double, mapping: StageMapping?) -> MTLTexture? {
+                              flashTime: Double, t: Double, mapping: StageMapping?, pattern: TestPatternSpec? = nil) -> MTLTexture? {
         let size = ScreenRenderer.contentSize(screen)
         if size.width != width || size.height != height || comp == nil {
             allocate(width: size.width, height: size.height)
@@ -214,6 +220,13 @@ final class ScreenRenderer: @unchecked Sendable {
         let sema = inFlight
         cb.addCompletedHandler { _ in sema.signal() }
         let res = SIMD2<Float>(Float(width), Float(height))
+
+        lastPattern = pattern
+        if let pattern {
+            // Identification pattern instead of the show; no LED look, which would make it unreadable.
+            guard drawPattern(pattern, into: fxOut, cb: cb) else { return lastOutput }
+            return finish(cb, screen: screen, fxOut: fxOut, res: res, t: t, led: false)
+        }
 
         if let mapping {
             // Mapped screen: show this screen's patch of the shared stage frame.
@@ -364,13 +377,31 @@ final class ScreenRenderer: @unchecked Sendable {
         return finish(cb, screen: screen, fxOut: fxOut, res: res, t: t)
     }
 
+    private func drawPattern(_ pattern: TestPatternSpec, into target: MTLTexture, cb: MTLCommandBuffer) -> Bool {
+        var u = pattern.uniforms(size: (width, height))
+        let key = pattern.labelKey(plate: u.plate)
+        if labels?.key != key { labels = TestPatternSpec.makeLabels(key, device: gpu.device).map { (key: key, texture: $0) } }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let labels, let enc = cb.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        enc.label = "test pattern"
+        enc.setRenderPipelineState(gpu.testPatternPipeline)
+        enc.setFragmentBytes(&u, length: MemoryLayout<PatternU>.stride, index: 0)
+        enc.setFragmentTexture(labels.texture, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enc.endEncoding()
+        return true
+    }
+
     /// LED look (optional), stage ring/event bookkeeping and stats. Lock held.
     private func finish(_ cb: MTLCommandBuffer, screen: ScreenConfig, fxOut: MTLTexture,
-                        res: SIMD2<Float>, t: Double) -> MTLTexture {
+                        res: SIMD2<Float>, t: Double, led: Bool = true) -> MTLTexture {
         var output: MTLTexture = fxOut
 
         // 3. LED wall look.
-        if screen.led.enabled {
+        if led, screen.led.enabled {
             if ledOut == nil { ledOut = gpu.makeTarget(width: width, height: height, label: "led") }
             if let ledOut {
                 let pass = MTLRenderPassDescriptor()

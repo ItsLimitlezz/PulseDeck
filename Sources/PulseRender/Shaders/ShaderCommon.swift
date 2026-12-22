@@ -64,6 +64,12 @@ struct PresentU {
 };
 
 struct StageU { float4 m; float2 t; float2 pad; };
+struct PatternU {
+    float4 m; float4 tile; float4 plate;
+    float2 t; float2 res; float2 half_;
+    float cell; float gain;
+    int columns; int rows; int quarter; int shared; int magenta; int pad0;
+};
 struct OutlineU { float4 dst; int count; int pad0; int pad1; int pad2; };
 struct RegionInv { float4 a; float4 b; float4 color; };
 

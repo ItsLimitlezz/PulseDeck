@@ -200,14 +200,15 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
             if content == nil, let s = screen, let renderer = core.registry.renderer(s.id) {
                 content = renderer.encode(into: cb, show: show, screen: s, frame: frame,
                                           flashTime: flashTime, time: t,
-                                          primary: role != .preview, mapping: core.mapping(for: s, in: show))
+                                          primary: role != .preview, mapping: core.mapping(for: s, in: show),
+                                          pattern: core.pattern(for: s, in: snap))
             }
         }
 
         for (i, layer) in layers.enumerated() {
             let drawable: CAMetalDrawable? = i == 0 ? update.drawable : layer.nextDrawable()
             guard let drawable else { continue }
-            present(content: content, screen: screen, tile: tiles[i], outlines: outlines, into: drawable, cb: cb)
+            present(content: content, screen: screen, tile: tiles[i], outlines: outlines, into: drawable.texture, cb: cb)
             cb.present(drawable)
         }
         cb.commit()
@@ -235,10 +236,11 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
         return out
     }
 
-    private func present(content: MTLTexture?, screen: ScreenConfig?, tile: Int, outlines: [RegionInv],
-                         into drawable: CAMetalDrawable, cb: MTLCommandBuffer) {
+    /// Puts composed content on one output (internal for tests).
+    func present(content: MTLTexture?, screen: ScreenConfig?, tile: Int, outlines: [RegionInv],
+                 into target: MTLTexture, cb: MTLCommandBuffer) {
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = drawable.texture
+        pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         pass.colorAttachments[0].storeAction = .store
@@ -249,7 +251,7 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
             switch role {
             case .preview:
                 // Pre-rotation content (whole canvas for walls), letterboxed to the view.
-                let dw = Double(drawable.texture.width), dh = Double(drawable.texture.height)
+                let dw = Double(target.width), dh = Double(target.height)
                 let ca = Double(content.width) / Double(max(content.height, 1))
                 let da = dw / max(dh, 1)
                 if ca > da {

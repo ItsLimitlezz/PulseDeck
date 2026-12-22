@@ -28,13 +28,13 @@ final class EngineCore: @unchecked Sendable {
                        ringCount: id == EngineCore.stageID ? 3 : 1)
     }
 
-    /// The stage as a screen config: capped to 8192 on the longest side, with the
+    /// The stage as a screen config: capped to `StageSettings.maxSide` on the longest side, with the
     /// stage's own fit/pan/zoom/layerMask, no LED/wall/rotation.
     static func stageScreen(_ stage: StageSettings) -> ScreenConfig {
         var w = max(16, stage.width), h = max(16, stage.height)
         let longest = max(w, h)
-        if longest > 8192 {
-            let k = 8192.0 / Double(longest)
+        if longest > StageSettings.maxSide {
+            let k = Double(StageSettings.maxSide) / Double(longest)
             w = max(16, Int((Double(w) * k).rounded()))
             h = max(16, Int((Double(h) * k).rounded()))
         }
@@ -46,6 +46,13 @@ final class EngineCore: @unchecked Sendable {
         s.zoom = stage.zoom
         s.layerMask = stage.layerMask
         return s
+    }
+
+    /// The test pattern for `screen`, or nil when it shows the show.
+    func pattern(for screen: ScreenConfig, in snap: ShowState.Snapshot) -> TestPatternSpec? {
+        guard snap.testPattern.shows(screen.id), let show = snap.show,
+              let i = show.screens.firstIndex(where: { $0.id == screen.id }) else { return nil }
+        return TestPatternSpec(number: i + 1, screen: screen, show: show)
     }
 
     /// Stage mapping for `screen`, or nil when it renders its own composition.
@@ -65,6 +72,7 @@ final class ShowState: @unchecked Sendable {
     struct Snapshot: Sendable {
         var show: Show?
         var previewID: UUID?
+        var testPattern = TestPatternState()
     }
 
     private let lock = UnfairLock()
@@ -74,6 +82,7 @@ final class ShowState: @unchecked Sendable {
 
     func read() -> Snapshot { lock.withLock { snapshot } }
     func setShow(_ show: Show) { lock.withLock { snapshot.show = show } }
+    func setTestPattern(_ p: TestPatternState) { lock.withLock { snapshot.testPattern = p } }
     func setPreview(_ id: UUID?) { lock.withLock { snapshot.previewID = id } }
 }
 
