@@ -7,12 +7,15 @@ public enum TempoSourceKind: String, Codable, CaseIterable, Sendable, Identifiab
     case audio
     /// Beats broadcast by CDJs on the local network (experimental, listen-only).
     case proDJLink
+    /// The tempo and bar shared by the apps in an Ableton Link session on the local network.
+    case abletonLink
 
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
         case .audio: "Audio"
         case .proDJLink: "PRO DJ LINK"
+        case .abletonLink: "Ableton Link"
         }
     }
 }
@@ -86,6 +89,9 @@ public struct TempoSourceStatus: Sendable, Equatable {
     public var followedID: Int?
     /// Why that player was chosen, e.g. "on air".
     public var followReason: String?
+    /// Ableton Link: other apps in the session, and the tempo they share.
+    public var peers = 0
+    public var sessionBPM: Double?
     /// The source could not start (see `message`).
     public var failed = false
     public var message: String?

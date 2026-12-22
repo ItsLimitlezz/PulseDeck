@@ -15,8 +15,22 @@ let package = Package(
         // Shared contracts: data models, AudioFrame/BeatClock, engine protocols.
         .target(name: "PulseCore", dependencies: ["CPulseAtomics"]),
 
+        // Ableton Link (vendored C++ headers, GPL v2 or later) behind a small C API.
+        .target(
+            name: "CAbletonLink",
+            exclude: ["vendor"],
+            cxxSettings: [
+                .headerSearchPath("vendor/link/include"),
+                .headerSearchPath("vendor/asio/include"),
+                .define("LINK_PLATFORM_MACOSX", to: "1"),
+                .define("LINK_PLATFORM_UNIX", to: "1"),
+                .define("ASIO_STANDALONE", to: "1"),
+                .define("ASIO_NO_TYPEID", to: "1"),
+            ]
+        ),
+
         // Audio capture + analysis + tempo tracking.
-        .target(name: "PulseAudio", dependencies: ["PulseCore", "CPulseAtomics"]),
+        .target(name: "PulseAudio", dependencies: ["PulseCore", "CPulseAtomics", "CAbletonLink"]),
 
         // Metal visual engine + output windows.
         .target(name: "PulseRender", dependencies: ["PulseCore"]),
@@ -39,5 +53,6 @@ let package = Package(
         .testTarget(name: "PulseRemoteTests", dependencies: ["PulseRemote", "PulseCore"]),
         .testTarget(name: "PulseUITests", dependencies: ["PulseUI", "PulseCore", "PulseRemote"]),
     ],
-    swiftLanguageModes: [.v6]
+    swiftLanguageModes: [.v6],
+    cxxLanguageStandard: .cxx17
 )

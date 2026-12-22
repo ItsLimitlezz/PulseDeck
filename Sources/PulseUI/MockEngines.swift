@@ -19,6 +19,8 @@ public final class MockAudioEngine: AudioEngineProtocol {
 
     /// Tempo-source state to show (for UI testing).
     public var tempoSourceStatus = TempoSourceStatus()
+    public private(set) var sessionTempos: [Double] = []
+    public func setSessionTempo(_ bpm: Double) { sessionTempos.append(bpm) }
 
     private var clock = BeatClock(bpm: 126, t0: HostClock.now())
     private var locked = false

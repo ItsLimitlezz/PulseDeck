@@ -25,6 +25,7 @@ public final class AudioEngine: AudioEngineProtocol {
     private var monitor: Timer?
     private var runningSince = 0.0
     private var djLink: ProDJLinkSource?
+    private var abletonLink: AbletonLinkSource?
 
     public init() {
         let bus = AudioFrameBus()
@@ -145,12 +146,26 @@ public final class AudioEngine: AudioEngineProtocol {
 
     /// Runs next to the audio source and independently of it: it keeps going while audio is stopped.
     private func applyTempoSource(_ s: AudioSettings) {
-        switch s.tempoSource {
-        case .audio:
-            guard djLink != nil else { return }
-            djLink?.stop()
+        if s.tempoSource != .proDJLink, let source = djLink {
+            source.stop()
             djLink = nil
             analysis.send(.externalEnabled(false))
+        }
+        if s.tempoSource != .abletonLink, let source = abletonLink {
+            source.stop()
+            abletonLink = nil
+            analysis.send(.externalEnabled(false))
+        }
+        switch s.tempoSource {
+        case .audio: break
+        case .abletonLink:
+            guard abletonLink == nil else { return }
+            analysis.startIfNeeded()
+            analysis.send(.externalEnabled(true))
+            let source = AbletonLinkSource(heard: { [frames] in AbletonLinkSource.audioClock(in: frames.latest()) },
+                                           onTiming: { [analysis] in analysis.send(.external($0)) })
+            abletonLink = source
+            source.start()
         case .proDJLink:
             if djLink == nil {
                 analysis.startIfNeeded()
@@ -164,11 +179,13 @@ public final class AudioEngine: AudioEngineProtocol {
     }
 
     public var tempoSourceStatus: TempoSourceStatus {
-        guard let djLink else { return TempoSourceStatus() }
-        var s = djLink.status(now: HostClock.now())
+        let now = HostClock.now()
+        guard var s = djLink?.status(now: now) ?? abletonLink?.status(now: now) else { return TempoSourceStatus() }
         s.clock = analysis.externalState
         return s
     }
+
+    public func setSessionTempo(_ bpm: Double) { abletonLink?.setTempo(bpm) }
 
     // MARK: Manual tempo controls
 

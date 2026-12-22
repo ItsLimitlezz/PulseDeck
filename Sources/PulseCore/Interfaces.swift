@@ -28,6 +28,8 @@ public protocol AudioEngineProtocol: AnyObject {
 
     /// State of the tempo source chosen in `AudioSettings.tempoSource` (poll it).
     var tempoSourceStatus: TempoSourceStatus { get }
+    /// Changes the tempo of the Ableton Link session, for every app in it. Only on the user's request.
+    func setSessionTempo(_ bpm: Double)
 
     // Manual tempo controls
     /// Tap tempo: median of recent taps (within 3 s); each tap also sets the downbeat.
@@ -43,6 +45,7 @@ public protocol AudioEngineProtocol: AnyObject {
 
 extension AudioEngineProtocol {
     public var tempoSourceStatus: TempoSourceStatus { TempoSourceStatus() }
+    public func setSessionTempo(_ bpm: Double) {}
 }
 
 // MARK: - Render engine contract (implemented by PulseRender.RenderEngine)
