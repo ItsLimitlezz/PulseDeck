@@ -56,6 +56,7 @@ public final class RenderEngine: RenderEngineProtocol {
         var ids = Set(s.screens.map(\.id))
         if s.stage.enabled { ids.insert(EngineCore.stageID) }
         core.registry.sync(ids: ids) { core.makeRenderer(id: $0) }
+        core.compositions.keep(core.compositionKeys(in: s))
 
         // Start decoders for triggered videos right away (loading happens off-thread).
         // Only on a new trigger: other edits must not keep decoders alive that nothing plays.
@@ -110,6 +111,8 @@ public final class RenderEngine: RenderEngineProtocol {
     }
 
     public func setTestPattern(_ state: TestPatternState) { core.state.setTestPattern(state) }
+
+    public func setMappingAlignment(_ state: MappingAlignment?) { core.state.setAlignment(state) }
 
     public var stats: RenderStats { core.stats.snapshot() }
 

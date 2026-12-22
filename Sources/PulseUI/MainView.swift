@@ -17,7 +17,7 @@ public struct MainView: View {
                 AudioBanner(meter: model.meter)
                 Group {
                     if model.stageEditorOpen {
-                        StageEditorView(model: model)
+                        StageAreaView(model: model)
                     } else if layout.isStacked {
                         // Tall and narrow (a portrait monitor): the grid gets the full width.
                         GeometryReader { area in

@@ -179,3 +179,45 @@ struct RegionInv {
     var b: SIMD4<Float> = .zero
     var color: SIMD4<Float> = .zero
 }
+
+/// One surface of a projection mapping (`SurfaceU`), for both shader stages. 128 bytes.
+struct SurfaceU {
+    /// Flat picture position → position in the drawable (0...1, top left), homogeneous. w is unused.
+    var r0: SIMD4<Float> = SIMD4(1, 0, 0, 0)
+    var r1: SIMD4<Float> = SIMD4(0, 1, 0, 0)
+    var r2: SIMD4<Float> = SIMD4(0, 0, 1, 0)
+    /// Part of the source texture (x, y, w, h).
+    var crop: SIMD4<Float> = SIMD4(0, 0, 1, 1)
+    /// Edge blend widths: left, right, top, bottom. All 0 = none.
+    var blend: SIMD4<Float> = .zero
+    /// `MappingSurface.proportions`.
+    var proportions: SIMD2<Float> = .one
+    /// Source texture size in pixels.
+    var size: SIMD2<Float> = .one
+    var curve: Float = 2
+    var gamma: Float = 2.2
+    var black: Float = 0
+    var maskCount: Int32 = 0
+    /// 0 = picture, 1 / 2 / 3 = `BlendHelper` lines / gray / black.
+    var helper: Int32 = 0
+    /// Colour of the helper lines: 1 = magenta, 0 = cyan.
+    var magenta: Int32 = 0
+    /// Grid pieces per direction.
+    var columns: Int32 = 1
+    var rows: Int32 = 1
+}
+
+/// One mask of a surface (`MaskU`); its points are in a separate buffer. 16 bytes.
+struct MaskU {
+    var start: Int32 = 0
+    var count: Int32 = 0
+    /// 0 = add, 1 = subtract.
+    var mode: Int32 = 0
+    var softness: Float = 0
+}
+
+/// A corner of an alignment line or handle (`AidV`): position in the drawable, 0...1. 32 bytes.
+struct AidV {
+    var position: SIMD4<Float> = .zero
+    var color: SIMD4<Float> = .one
+}

@@ -5,7 +5,7 @@
 
 enum ShaderSource {
     /// Complete library source, in dependency order.
-    static var all: String { common + generators + lights + genres + genres2 + genres3 + post }
+    static var all: String { common + generators + lights + genres + genres2 + genres3 + post + projection }
 }
 
 extension ShaderSource {
@@ -72,6 +72,15 @@ struct PatternU {
 };
 struct OutlineU { float4 dst; int count; int pad0; int pad1; int pad2; };
 struct RegionInv { float4 a; float4 b; float4 color; };
+struct SurfaceU {
+    float4 r0; float4 r1; float4 r2;
+    float4 crop; float4 blend;
+    float2 proportions; float2 size;
+    float curve; float gamma; float black; int maskCount;
+    int helper; int magenta; int columns; int rows;
+};
+struct MaskU { int start; int count; int mode; float softness; };
+struct AidV { float4 position; float4 color; };
 
 struct VOut {
     float4 position [[position]];

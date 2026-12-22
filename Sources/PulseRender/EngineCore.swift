@@ -9,6 +9,7 @@ final class EngineCore: @unchecked Sendable {
     let frames: AudioFrameBus
     let state = ShowState()
     let registry = RendererRegistry()
+    let compositions = CompositionRegistry()
     let media: MediaManager
     let playheads = Playheads()
     let stats = StatsCollector()
@@ -50,7 +51,8 @@ final class EngineCore: @unchecked Sendable {
 
     /// The test pattern for `screen`, or nil when it shows the show.
     func pattern(for screen: ScreenConfig, in snap: ShowState.Snapshot) -> TestPatternSpec? {
-        guard snap.testPattern.shows(screen.id), let show = snap.show,
+        let aligning = snap.alignment.map { $0.showsPattern && $0.screen == screen.id } ?? false
+        guard aligning || snap.testPattern.shows(screen.id), let show = snap.show,
               let i = show.screens.firstIndex(where: { $0.id == screen.id }) else { return nil }
         return TestPatternSpec(number: i + 1, screen: screen, show: show)
     }
@@ -73,6 +75,7 @@ final class ShowState: @unchecked Sendable {
         var show: Show?
         var previewID: UUID?
         var testPattern = TestPatternState()
+        var alignment: MappingAlignment?
     }
 
     private let lock = UnfairLock()
@@ -83,6 +86,7 @@ final class ShowState: @unchecked Sendable {
     func read() -> Snapshot { lock.withLock { snapshot } }
     func setShow(_ show: Show) { lock.withLock { snapshot.show = show } }
     func setTestPattern(_ p: TestPatternState) { lock.withLock { snapshot.testPattern = p } }
+    func setAlignment(_ a: MappingAlignment?) { lock.withLock { snapshot.alignment = a } }
     func setPreview(_ id: UUID?) { lock.withLock { snapshot.previewID = id } }
 }
 

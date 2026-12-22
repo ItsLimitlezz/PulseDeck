@@ -652,6 +652,8 @@ public struct ScreenConfig: Codable, Sendable, Equatable, Identifiable {
     public var stageRegion: StageRegion? = nil
     /// Picture size typed in by the user (nil = use what the display reports, see `realWorldSize`).
     public var physicalSize: PhysicalSize? = nil
+    /// Surfaces, warps, masks and edge blends (see ProjectionMapping.swift). nil = the plain picture.
+    public var projection: ProjectionMapping? = nil
 
     public init(name: String, width: Int, height: Int) {
         self.name = name
@@ -682,6 +684,8 @@ public struct ScreenConfig: Codable, Sendable, Equatable, Identifiable {
         wall = try c.decodeIfPresent(WallSettings.self, forKey: .wall) ?? d.wall
         stageRegion = try c.decodeIfPresent(StageRegion.self, forKey: .stageRegion)
         physicalSize = try c.decodeIfPresent(PhysicalSize.self, forKey: .physicalSize)
+        // A mapping that can't be read must not keep the show from opening.
+        projection = try? c.decodeIfPresent(ProjectionMapping.self, forKey: .projection)
     }
 
     public var aspect: Double { Double(width) / Double(max(height, 1)) }
@@ -1072,8 +1076,10 @@ public struct Show: Codable, Sendable, Equatable {
         s.columnFX = fit(s.columnFX)
         s.columnLooks = fit(s.columnLooks)
         s.stage.layerMask = fitMask(s.stage.layerMask)
+        let layerIDs = Set(s.layers.map(\.id))
         for i in s.screens.indices {
             s.screens[i].layerMask = fitMask(s.screens[i].layerMask)
+            if let p = s.screens[i].projection { s.screens[i].projection = p.sanitized(layers: layerIDs) }
             var w = s.screens[i].wall
             w.columns = max(1, w.columns); w.rows = max(1, w.rows)
             w.fitTiles()

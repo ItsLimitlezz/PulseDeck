@@ -41,11 +41,14 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
     private var exitHandlers: [@Sendable () -> Void] = []
     private let exited = DispatchSemaphore(value: 0)
     private let inFlight = DispatchSemaphore(value: 3)
+    /// Loop thread only.
+    private let projection: ProjectionRenderer
 
     init(role: Role, core: EngineCore, layers: [CAMetalLayer], tiles: [Int]) {
         precondition(!layers.isEmpty)
         self.role = role
         self.core = core
+        projection = ProjectionRenderer(gpu: core.gpu)
         self.layers = layers
         self.tiles = tiles.count == layers.count ? tiles : Array(0..<layers.count)
         super.init()
@@ -174,6 +177,7 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
         var content: MTLTexture?
         var screen: ScreenConfig?
         var outlines: [RegionInv] = []
+        var mapped: ProjectionFrame?
         if let show = snap.show {
             let frame = core.frames.latest()
             let flashTime = core.state.flashTime.load()
@@ -197,7 +201,11 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
                     if screen == nil { screen = show.screens.first { $0.enabled } ?? show.screens.first }
                 }
             }
-            if content == nil, let s = screen, let renderer = core.registry.renderer(s.id) {
+            // The preview shows the plain picture, except while its mapping is being edited.
+            if content == nil, let s = screen, let p = s.activeProjection, role != .preview || snap.alignment?.screen == s.id {
+                mapped = core.projectionFrame(p, screen: s, show: show, snap: snap, cb: cb, frame: frame, flashTime: flashTime,
+                                              time: t, primary: role != .preview)
+            } else if content == nil, let s = screen, let renderer = core.registry.renderer(s.id) {
                 content = renderer.encode(into: cb, show: show, screen: s, frame: frame,
                                           flashTime: flashTime, time: t,
                                           primary: role != .preview, mapping: core.mapping(for: s, in: show),
@@ -208,7 +216,11 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
         for (i, layer) in layers.enumerated() {
             let drawable: CAMetalDrawable? = i == 0 ? update.drawable : layer.nextDrawable()
             guard let drawable else { continue }
-            present(content: content, screen: screen, tile: tiles[i], outlines: outlines, into: drawable.texture, cb: cb)
+            if let mapped {
+                present(mapped: mapped, tile: tiles[i], into: drawable.texture, cb: cb)
+            } else {
+                present(content: content, screen: screen, tile: tiles[i], outlines: outlines, into: drawable.texture, cb: cb)
+            }
             cb.present(drawable)
         }
         cb.commit()
@@ -234,6 +246,11 @@ final class RenderLoop: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendabl
             out.append(r)
         }
         return out
+    }
+
+    /// Draws a projection mapping on one output, or letterboxed in the preview (internal for tests).
+    func present(mapped: ProjectionFrame, tile: Int, into target: MTLTexture, cb: MTLCommandBuffer) {
+        projection.draw(mapped, tile: role == .preview ? nil : tile, into: target, cb: cb)
     }
 
     /// Puts composed content on one output (internal for tests).

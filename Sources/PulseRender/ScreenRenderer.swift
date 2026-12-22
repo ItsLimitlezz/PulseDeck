@@ -37,6 +37,8 @@ final class ScreenRenderer: @unchecked Sendable {
 
     let id: UUID
     let ringCount: Int
+    /// false for the extra pictures of a projection mapping, which are not outputs with an fps of their own.
+    private let counted: Bool
     private let gpu: GPUContext
     private let media: MediaManager
     private let playheads: Playheads
@@ -72,9 +74,10 @@ final class ScreenRenderer: @unchecked Sendable {
     private var labels: (key: TestPatternSpec.LabelKey, texture: MTLTexture)?
 
     init(id: UUID, gpu: GPUContext, media: MediaManager, playheads: Playheads, stats: StatsCollector,
-         startTime: Double, ringCount: Int = 1) {
+         startTime: Double, ringCount: Int = 1, counted: Bool = true) {
         self.id = id
         self.ringCount = max(1, ringCount)
+        self.counted = counted
         event = ringCount > 1 ? gpu.device.makeEvent() : nil
         self.gpu = gpu
         self.media = media
@@ -122,13 +125,15 @@ final class ScreenRenderer: @unchecked Sendable {
     /// the lock is held, i.e. before any caller can learn its sequence number. So a
     /// waiter's `encodeWaitForEvent` always comes after the signaller in queue
     /// order (waiting on a later command buffer in the same queue would deadlock).
+    ///
+    /// Also used for the extra pictures of a projection mapping, which several outputs can share the same way.
     func stageFrame(show: Show, stageScreen: ScreenConfig, frame: AudioFrame,
-                    flashTime: Double, time t: Double) -> StageFrame? {
+                    flashTime: Double, time t: Double, tolerance: Double = 0.012) -> StageFrame? {
         lock.lock()
         defer { lock.unlock() }
         let size = ScreenRenderer.contentSize(stageScreen)
         if let last = lastOutput, lastSeq > 0, size.width == width, size.height == height,
-           abs(t - lastTime) < 0.012 {
+           abs(t - lastTime) < tolerance {
             return StageFrame(texture: last, seq: lastSeq, event: event)
         }
         guard let scb = gpu.queue.makeCommandBuffer() else { return nil }
@@ -430,7 +435,7 @@ final class ScreenRenderer: @unchecked Sendable {
         lastOutput = output
         lastTime = t
         lastWall = HostClock.now()
-        stats.frameRendered(screen: id)
+        if counted { stats.frameRendered(screen: id) }
         return output
     }
 
