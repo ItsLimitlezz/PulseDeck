@@ -331,6 +331,35 @@ final class DynamicsTests: XCTestCase {
     }
 }
 
+final class MicSettingsTests: XCTestCase {
+    func testOldAudioSettingsDecode() throws {
+        let json = #"{"source":"inputDevice","tapTarget":"spotify","inputDeviceUID":"BlackHole2ch_UID","testBPM":126,"bpmMin":80,"bpmMax":160,"latencyMs":25,"autoStart":true}"#
+        let a = try JSONDecoder().decode(AudioSettings.self, from: Data(json.utf8))
+        XCTAssertEqual(a.source, .inputDevice)
+        XCTAssertEqual(a.inputDeviceUID, "BlackHole2ch_UID")
+        XCTAssertEqual(a.latencyMs, 25)
+        XCTAssertNil(a.micDeviceUID)
+        XCTAssertTrue(a.micAutoGain)
+        XCTAssertEqual(a.micGainDb, 0)
+    }
+
+    func testMicSettingsRoundTrip() throws {
+        var a = AudioSettings()
+        a.source = .microphone
+        a.micDeviceUID = "BuiltInMicrophoneDevice"
+        a.micAutoGain = false
+        a.micGainDb = 18
+        a.inputDeviceUID = "other"
+        XCTAssertEqual(try JSONDecoder().decode(AudioSettings.self, from: JSONEncoder().encode(a)), a)
+    }
+
+    func testMicrophoneIsItsOwnSource() {
+        XCTAssertEqual(AudioSourceKind.microphone.displayName, "Microphone")
+        XCTAssertNotEqual(AudioSourceKind.microphone, .inputDevice)
+        XCTAssertTrue(AudioSourceKind.allCases.contains(.microphone))
+    }
+}
+
 final class ExtendedFXTests: XCTestCase {
     func testOldFXJSONDecodes() throws {
         let json = #"{"zoomPulse":0.5,"rgbSplit":0,"kaleidoSegments":0,"mirror":"off","hueShift":0,"hueSpinPerBar":0,"strobe":"off","invertEveryBeats":0,"trails":0,"glitch":0,"pump":0,"vignette":0.2,"brightness":1,"blackout":false}"#
