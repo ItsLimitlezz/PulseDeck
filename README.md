@@ -17,6 +17,22 @@ Requires **macOS 14.2+ on Apple Silicon**; building needs Xcode 16 or newer.
 
 ![Ten of the built-in genre looks, each in landscape and portrait](docs/looks.jpg)
 
+**Projection mapping.** Pull a surface into place and bend it to fit; on the right, what a projector shows: two sides of a box with
+different layers, and a round mask.
+
+<p>
+<img src="docs/mapping.png" width="49%" alt="The projection mapping editor with a bent surface over the picture">
+<img src="docs/mapping-output.png" width="49%" alt="Projector output: two faces of a box with different visuals, and a round one">
+</p>
+
+**One picture across several screens.** The stage editor places each screen on a shared canvas.
+
+![The stage editor with two screens sharing one picture](docs/stage.png)
+
+**The show on your phone.** Clips, looks and effects, with flash and blackout always in reach.
+
+![The phone companion: clips, looks and effects](docs/phone.png)
+
 > ⚠️ **Flashing lights.** PulseDeck can produce strobes and fast flashes that may trigger seizures in people with
 > photosensitive epilepsy. A limiter caps flashes at 3 per second by default; see *Safety* below before raising it.
 
