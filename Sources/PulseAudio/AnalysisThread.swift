@@ -83,6 +83,9 @@ final class AnalysisThread: @unchecked Sendable {
     let lastSoundWallTime = AtomicDouble(0)
     let analysedSamples = AtomicU64(0)
     let sampleRate = AtomicDouble(0)
+    /// Raw `ExternalClockState`.
+    private let externalStateRaw = AtomicU64(0)
+    var externalState: ExternalClockState { ExternalClockState(rawValue: UInt8(externalStateRaw.load())) ?? .off }
 
     init(frames: AudioFrameBus) {
         self.frames = frames
@@ -206,6 +209,7 @@ final class AnalysisThread: @unchecked Sendable {
                 }
                 usleep(sink == nil ? 5000 : 1500)
             }
+            externalStateRaw.store(UInt64(analyzer.external.state.rawValue))
         }
     }
 

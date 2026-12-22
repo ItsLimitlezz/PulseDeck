@@ -13,6 +13,9 @@ enum AnalysisCommand: Sendable {
     case latencyMs(Double)
     case resetTempo
     case sections(holdTempo: Bool, sensitivity: Double)
+    /// Selects / deselects an external tempo source.
+    case externalEnabled(Bool)
+    case external(TimingObservation)
 }
 
 /// The per-hop analysis pipeline: onset detection, FFT bands/spectrum, kick
@@ -25,6 +28,8 @@ public final class HopAnalyzer: @unchecked Sendable {
 
     public private(set) var sampleRate: Double
     public private(set) var tracker: TempoTracker
+    /// External tempo source; while it drives, its clock is published instead of the tracker's.
+    public private(set) var external = ExternalClock()
     private var onset: OnsetDetector
     private let spectral: SpectralAnalyzer
     private var sections = SectionDetector()
@@ -66,6 +71,7 @@ public final class HopAnalyzer: @unchecked Sendable {
         kickPeak = 0
         lastOnset = 0
         tracker.reset()
+        if external.state == .locked { tracker.setLocked(true) }
         sections.reset()
         loudLevelTime = 0
         lastFrame = AudioFrame()
@@ -73,12 +79,27 @@ public final class HopAnalyzer: @unchecked Sendable {
 
     func apply(_ command: AnalysisCommand) {
         switch command {
+        case .tap(let t) where external.isDriving: external.tap(at: t - tracker.offset)
         case .tap(let t): tracker.tap(at: t)
+        case .double(let t) where external.isDriving: external.scaleTempo(2, at: t - tracker.offset)
         case .double(let t): tracker.doubleTempo(at: t)
+        case .halve(let t) where external.isDriving: external.scaleTempo(0.5, at: t - tracker.offset)
         case .halve(let t): tracker.halveTempo(at: t)
+        case .nudge(let b) where external.isDriving: external.nudge(beats: b)
         case .nudge(let b): tracker.nudge(beats: b)
-        case .lock(let l): tracker.setLocked(l)
+        case .lock(let l):
+            tracker.setLocked(l)
+            external.setLocked(l)
+            external.resume(at: HostClock.now())
+        case .resync(let t) where external.isDriving: external.resyncDownbeat(at: t - tracker.offset)
         case .resync(let t): tracker.resyncDownbeat(at: t)
+        case .externalEnabled(let on):
+            let was = external
+            external.setEnabled(on)
+            if was.isDriving, !external.isDriving { tracker.adopt(was.clock(), at: HostClock.now()) }
+        case .external(let o):
+            let current = activeClock(offset: 0)
+            external.observe(o, current: current, frozen: tracker.isLocked)
         case .bpmRange(let lo, let hi): tracker.setBPMRange(min(lo, hi)...max(lo, hi))
         case .latencyMs(let ms): tracker.setLatency(ms: ms)
         case .resetTempo: tracker.reset(); sections.reset(); grooveConfidence = 0
@@ -86,6 +107,36 @@ public final class HopAnalyzer: @unchecked Sendable {
             holdTempoInBreakdowns = hold
             sections.sensitivity = sens
             if !hold { tracker.setHold(false) }
+        }
+    }
+
+    // MARK: Active clock (external source or audio tracker)
+
+    private func activeClock(offset: Double) -> BeatClock {
+        var c = external.isDriving ? external.clock() : tracker.clock
+        c.offset = offset
+        return c
+    }
+
+    private var hasActiveTempo: Bool { external.isDriving || tracker.hasTempo }
+
+    /// Runs the external clock's timers; hands over to audio analysis when its beats have stopped.
+    private func updateExternal(now: Double) {
+        guard external.state != .off else { return }
+        let was = external
+        external.update(now: now)
+        if was.isDriving, !external.isDriving { tracker.adopt(was.clock(), at: now) }
+    }
+
+    private func fillTempo(_ f: inout AudioFrame) {
+        f.clock = activeClock(offset: tracker.offset)
+        f.locked = tracker.isLocked
+        f.hasTempo = hasActiveTempo
+        f.externalPlaying = external.state == .following
+        switch external.state {
+        case .following, .locked: f.confidence = 1
+        case .holding: f.confidence = 0.5
+        case .off, .searching: f.confidence = Float(tracker.confidence)
         }
     }
 
@@ -112,6 +163,7 @@ public final class HopAnalyzer: @unchecked Sendable {
         tracker.addOnset(o.onset, at: onsetTime)
 
         spectral.process(hop)
+        updateExternal(now: startTime + dt)
 
         // Song sections (breakdown / build-up / drop) on the beat grid.
         var ms: Float = 0
@@ -122,10 +174,11 @@ public final class HopAnalyzer: @unchecked Sendable {
                                    levelEnergy: Double(ms) / Double(max(count, 1)),
                                    midHighOnset: o.midHighOnset,
                                    centroidHz: spectral.centroidHz)
-        sections.process(features, clock: tracker.clock, hasTempo: tracker.hasTempo)
+        sections.process(features, clock: activeClock(offset: tracker.offset), hasTempo: hasActiveTempo)
         if let n = sections.pendingDownbeat {
             sections.pendingDownbeat = nil
-            tracker.setDownbeat(beatIndex: n)
+            // An external source knows the real downbeat; the detector only guesses it.
+            if !external.isDriving { tracker.setDownbeat(beatIndex: n) }
         }
         if sections.dropFired {
             sections.dropFired = false
@@ -161,11 +214,8 @@ public final class HopAnalyzer: @unchecked Sendable {
 
         var f = AudioFrame()
         f.time = endTime
-        f.clock = tracker.clock
-        f.confidence = Float(tracker.confidence)
-        f.locked = tracker.isLocked
+        fillTempo(&f)
         f.hasSignal = endTime - lastLoudTime < 0.5
-        f.hasTempo = tracker.hasTempo
         f.beat = f.clock.beat(at: endTime)
         f.bar = f.clock.bar(at: endTime)
         f.bass = spectral.bass
@@ -183,7 +233,7 @@ public final class HopAnalyzer: @unchecked Sendable {
     }
 
     private func fillSections(_ f: inout AudioFrame) {
-        let has = tracker.hasTempo
+        let has = hasActiveTempo
         f.section = has ? sections.section : .normal
         f.sectionStart = sections.sectionStart
         f.buildup = has && sections.section == .buildup ? Float(sections.buildup) : 0
@@ -192,14 +242,12 @@ public final class HopAnalyzer: @unchecked Sendable {
     }
 
     /// Frame to publish while no audio arrives: envelopes decay, tempo model kept.
-    func idleFrame(decay factor: Float) -> AudioFrame {
+    func idleFrame(decay factor: Float, now: Double = HostClock.now()) -> AudioFrame {
+        updateExternal(now: now)
         spectral.decay(factor)
         kick *= factor
         var f = lastFrame
-        f.clock = tracker.clock
-        f.confidence = Float(tracker.confidence)
-        f.locked = tracker.isLocked
-        f.hasTempo = tracker.hasTempo
+        fillTempo(&f)
         f.hasSignal = false
         f.bass = spectral.bass
         f.mid = spectral.mid
@@ -215,10 +263,7 @@ public final class HopAnalyzer: @unchecked Sendable {
     /// Re-publishes the latest frame with the current tempo model (after a command).
     func refreshedFrame() -> AudioFrame {
         var f = lastFrame
-        f.clock = tracker.clock
-        f.confidence = Float(tracker.confidence)
-        f.locked = tracker.isLocked
-        f.hasTempo = tracker.hasTempo
+        fillTempo(&f)
         f.beat = f.clock.beat(at: f.time)
         f.bar = f.clock.bar(at: f.time)
         lastFrame = f
