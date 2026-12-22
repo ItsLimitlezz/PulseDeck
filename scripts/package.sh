@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages PulseDeck for sharing: a release build signed with your Developer ID
-# (hardened runtime + secure timestamp) inside a drag-to-Applications DMG with a
-# short read-me. Optionally notarizes and staples it so it opens on any Mac
+# (hardened runtime + secure timestamp) inside a designed drag-to-Applications DMG
+# with a short read-me (artwork and window layout: scripts/dmg-window.swift). Optionally notarizes and staples it so it opens on any Mac
 # without the "Open Anyway" step.
 #
 #   scripts/package.sh                         # → build/dist/PulseDeck-<version>.dmg
@@ -72,15 +72,24 @@ fi
 ln -s /Applications "$STAGE/Applications"
 
 echo "▸ hdiutil → $DMG"
-# Built read-write first so the mounted disk can carry the app icon.
+# Built read-write first so the mounted disk can carry the app icon and the window layout.
 RW="$DIST/rw.dmg"; MNT="$DIST/mnt"
+trap 'hdiutil detach "$MNT" -force >/dev/null 2>&1 || true' EXIT   # don't leave the disk mounted if a step fails
 cp Resources/AppIcon.icns "$STAGE/.VolumeIcon.icns"
+mkdir "$STAGE/.background"
+cp Resources/DMGBackground.tiff "$STAGE/.background/background.tiff"
 hdiutil create -volname "PulseDeck $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
 mkdir -p "$MNT"
 hdiutil attach "$RW" -nobrowse -noautoopen -mountpoint "$MNT" >/dev/null
 xattr -wx com.apple.FinderInfo "$(printf '0%.0s' {1..16})0400$(printf '0%.0s' {1..44})" "$MNT"   # "has custom icon"
+swift -suppress-warnings scripts/dmg-window.swift layout "$MNT"
 hdiutil detach "$MNT" >/dev/null
 hdiutil convert "$RW" -format UDZO -ov -o "$DMG" >/dev/null
+# Reopen what will actually ship: no DMG is left behind unless its window is styled.
+hdiutil attach "$DMG" -readonly -nobrowse -noautoopen -mountpoint "$MNT" >/dev/null
+swift -suppress-warnings scripts/dmg-window.swift check "$MNT" || { rm -f "$DMG"; exit 1; }
+hdiutil detach "$MNT" >/dev/null
+trap - EXIT
 rm -rf "$RW" "$MNT"
 codesign --force --sign "$IDENTITY" --timestamp "$DMG"
 rm -rf "$STAGE"
