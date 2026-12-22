@@ -98,7 +98,7 @@ enum RCMenuBuilder {
             mi.toolTip = help
             if destructive {
                 mi.attributedTitle = NSAttributedString(string: title, attributes: [
-                    .foregroundColor: NSColor.systemRed, .font: NSFont.menuFont(ofSize: 0),
+                    .foregroundColor: NSColor(Theme.red), .font: NSFont.menuFont(ofSize: 0),
                 ])
             }
             return mi

@@ -46,10 +46,12 @@ struct PreviewPanel: View {
     var body: some View {
         let screen = model.show.screens.first { $0.id == model.previewScreenID }
         let isStage = model.previewScreenID == AppModel.stagePreviewID
-        Panel("Preview", systemImage: "play.display") {
+        // Cyan while you are only looking; the whole block turns magenta once this output is on air.
+        let live = screen?.fullscreen == true
+        Panel("Preview", systemImage: "play.display", tone: live ? .hot : .accent) {
             HStack(spacing: 6) {
                 if let screen {
-                    FPSBadge(meter: model.meter, id: screen.id)
+                    if live { Badge(text: "Live", color: Theme.hotText, dot: true, inverted: true) }
                     FullscreenButton(model: model, screen: screen, compact: true)
                 }
                 DarkMenu(title: isStage ? "Stage" : (screen?.name ?? "No screen"), systemImage: "rectangle.on.rectangle") {
@@ -70,21 +72,18 @@ struct PreviewPanel: View {
                 PreviewHost(model: model)
                     .aspectRatio(CGFloat(isStage ? model.show.stage.aspect : previewAspect(screen)), contentMode: .fit)
                 if model.show.fx.blackout {
-                    Text("BLACKOUT")
-                        .font(Theme.ui(13, .black)).tracking(2)
-                        .foregroundStyle(Theme.red)
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Capsule().fill(.black.opacity(0.7)))
-                        .overlay(Capsule().strokeBorder(Theme.red))
+                    Badge(text: "Blackout is on", color: Theme.red, systemImage: "moon.fill")
                 }
                 if screen == nil && !isStage {
-                    Text("Add a screen to see a preview").font(Theme.ui(12)).foregroundStyle(Theme.textFaint)
+                    Text("Add a screen to see a preview").font(Theme.ui(12)).foregroundStyle(Theme.textBody)
                 }
             }
             .frame(maxWidth: .infinity)
             .aspectRatio(16.0 / 9.0, contentMode: .fit)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner))
-            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(Theme.strokeStrong))
+            .overlay(alignment: .bottomLeading) {
+                if let screen { FPSBadge(meter: model.meter, id: screen.id).padding(6) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
             .frame(maxWidth: .infinity)
         }
     }
@@ -104,16 +103,12 @@ private struct FPSBadge: View {
     let id: UUID
     var body: some View {
         if let fps = meter.renderStats.fps[id] {
-            Text("\(Int(fps.rounded())) FPS")
-                .font(Theme.ui(9.5, .heavy).monospacedDigit())
-                .foregroundStyle(fps >= 55 ? Theme.green : Theme.amber)
-                .padding(.horizontal, 5).padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.well))
+            StatusText(text: "\(Int(fps.rounded())) fps", color: fps >= 55 ? Theme.green : Theme.amber, onBlock: true)
         }
     }
 }
 
-/// BLACKOUT / FLASH / master brightness: always visible under the preview.
+/// Blackout / Flash / master brightness: always visible under the preview.
 struct MasterStrip: View {
     let model: AppModel
 
@@ -121,24 +116,24 @@ struct MasterStrip: View {
         let blackout = model.show.fx.blackout
         HStack(spacing: 8) {
             Button { model.toggleBlackout() } label: {
-                VStack(spacing: 1) {
+                VStack(spacing: 3) {
                     Image(systemName: blackout ? "moon.fill" : "moon")
-                    KeyCapLabel(title: "BLACKOUT", key: "B").font(Theme.ui(11, .black))
+                    KeyCapLabel(title: "Blackout", key: "B")
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(ChipButtonStyle(color: Theme.red, isOn: blackout, height: 52, fontSize: 14, fill: true))
+            .buttonStyle(ChipButtonStyle(color: Theme.red, isOn: blackout, height: 54, fontSize: 13, fill: true))
             .help("Blackout all outputs (B)")
 
             FlashButton(model: model)
 
             VStack(spacing: 6) {
-                BarSlider("Master", value: model.binding(\.fx.brightness), range: 0...2, defaultValue: 1, color: Theme.text,
+                BarSlider("Master", value: model.binding(\.fx.brightness), range: 0...2, defaultValue: 1,
                           format: BarSlider.percent)
-                    .frame(height: 23)
-                BarSlider("Hue shift", value: model.binding(\.fx.hueShift), range: 0...1, defaultValue: 0, color: Theme.soft,
+                    .frame(height: 24)
+                BarSlider("Hue shift", value: model.binding(\.fx.hueShift), range: 0...1, defaultValue: 0,
                           format: { "\(Int(($0 * 360).rounded()))°" })
-                    .frame(height: 23)
+                    .frame(height: 24)
             }
             .frame(maxWidth: .infinity)
         }
@@ -154,14 +149,13 @@ private struct FlashButton: View {
             model.flash()
             pressedAt = Date()
         } label: {
-            VStack(spacing: 1) {
+            VStack(spacing: 3) {
                 Image(systemName: "bolt.fill")
-                KeyCapLabel(title: "FLASH", key: "F").font(Theme.ui(11, .black))
+                KeyCapLabel(title: "Flash", key: "F")
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(ChipButtonStyle(color: .white, isOn: pressedAt.map { Date().timeIntervalSince($0) < 0.15 } ?? false,
-                                     height: 52, fontSize: 14, fill: true))
+        .buttonStyle(ChipButtonStyle(color: pressedAt == nil ? Theme.hot : .white, isOn: true, height: 54, fontSize: 13, fill: true))
         .task(id: pressedAt) {
             guard pressedAt != nil else { return }
             try? await Task.sleep(for: .milliseconds(160))
