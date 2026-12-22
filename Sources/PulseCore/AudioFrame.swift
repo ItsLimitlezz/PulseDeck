@@ -131,6 +131,14 @@ public struct AudioFrame: Sendable, BitwiseCopyable {
     /// (0 = never). `t − loudTime` = how long the music has been quiet.
     public var loudTime: Double
 
+    // Microphone source only
+    /// Input peak after gain in dBFS, with meter fall-off (−120 = nothing).
+    public var inputPeakDb: Float
+    /// Gain in use in dB (follows the music with auto gain).
+    public var inputGainDb: Float
+    /// Host time of the last clipped input (0 = never).
+    public var inputClipTime: Double
+
     public init() {
         time = 0
         clock = BeatClock()
@@ -148,6 +156,9 @@ public struct AudioFrame: Sendable, BitwiseCopyable {
         lastDropTime = 0
         energy = 0
         loudTime = 0
+        inputPeakDb = -120
+        inputGainDb = 0
+        inputClipTime = 0
     }
 
     @inline(__always) public var bpm: Double { clock.bpm }

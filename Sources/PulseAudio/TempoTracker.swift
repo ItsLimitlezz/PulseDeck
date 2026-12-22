@@ -15,6 +15,8 @@ import PulseCore
 /// - The DFT angle at the winning frequency gives the beat phase.
 /// - A PLL glides tempo/phase toward agreeing estimates; tempo jumps need
 ///   3 consecutive agreeing estimates (or low confidence).
+/// - The room profile (microphone) sets `jumpAgreement`, `lowConfidenceForJump`
+///   and `phaseFromKick`; the defaults are the tested line-input behaviour.
 ///
 /// Times are host seconds. Internally, `t0` is the "audio-domain" time of beat
 /// index 0 (without the latency offset); the published `clock` adds `offset`.
@@ -41,6 +43,13 @@ public struct TempoTracker: Sendable {
     public var windowSeconds: Double = 10
     public var updateInterval: Double = 0.25
     public var minDataSeconds: Double = 3
+    /// Agreeing estimates in a row that a tempo jump needs.
+    var jumpAgreement = 3
+    /// Below this confidence a single estimate may move the tempo.
+    var lowConfidenceForJump = TempoTracker.lowConfidenceForJump
+    /// Take the beat phase from the kick peak of the folded onsets instead of the
+    /// DFT angle (which off-beat bass and reverb pull away from the kick).
+    var phaseFromKick = false
 
     static let priorCenterBPM = 124.0
     static let priorSigmaOctaves = 0.9
@@ -75,6 +84,8 @@ public struct TempoTracker: Sendable {
 
     private var times: [Double] = []
     private var values: [Double] = []
+    /// Kick-band onsets, kept only for `phaseFromKick`.
+    private var kicks: [Double] = []
     private var lastUpdateTime = -Double.infinity
     private var pendingBPM = 0.0
     private var pendingCount = 0
@@ -118,19 +129,24 @@ public struct TempoTracker: Sendable {
     // MARK: Input
 
     /// Adds one onset-function sample (one analysis hop). May trigger a re-estimate.
-    public mutating func addOnset(_ onset: Double, at time: Double) {
+    public mutating func addOnset(_ onset: Double, at time: Double) { addOnset(onset, kick: 0, at: time) }
+
+    /// `kick` is the kick-band part of the onset (used with `phaseFromKick`).
+    mutating func addOnset(_ onset: Double, kick: Double, at time: Double) {
         if let last = times.last, time < last - 1e-6 || time - last > 2 {
             // Time went backwards or a long gap: the old data no longer describes the input.
             clearData()
         }
         times.append(time)
         values.append(onset.isFinite ? max(0, onset) : 0)
+        if phaseFromKick { kicks.append(kick.isFinite ? max(0, kick) : 0) }
         let cutoff = time - windowSeconds
         var drop = 0
         while drop < times.count - 1 && times[drop] < cutoff { drop += 1 }
         if drop > 0 {
             times.removeFirst(drop)
             values.removeFirst(drop)
+            if phaseFromKick { kicks.removeFirst(min(drop, kicks.count)) }
         }
         guard time - lastUpdateTime >= updateInterval - 1e-9,
               time - times[0] >= minDataSeconds - 1e-9 else { return }
@@ -199,9 +215,51 @@ public struct TempoTracker: Sendable {
             im += xw[i] * sin(a)
         }
         let p = 60 / bestBPM
-        let beatTime = tRef + (-atan2(im, re) / (2 * Double.pi)) * p
+        var beatTime = tRef + (-atan2(im, re) / (2 * Double.pi)) * p
+        if phaseFromKick, let t = kickPhase(period: p, now: tRef) { beatTime = t }
         let conf = min(1, max(0, (coarseBest / meanScore - 1) / 2.5))
         return Estimate(bpm: bestBPM, beatTime: beatTime, confidence: conf, score: bestScore)
+    }
+
+    private static let phaseBins = 48
+
+    /// Folds the kick-band onsets at `period` and returns a beat time at the strongest
+    /// position. Mildly prefers the current phase, so two similar peaks don't alternate.
+    private func kickPhase(period p: Double, now: Double) -> Double? {
+        guard kicks.count == times.count else { return nil }
+        let bins = Self.phaseBins
+        return withUnsafeTemporaryAllocation(of: Double.self, capacity: bins) { h -> Double? in
+            for b in 0..<bins { h[b] = 0 }
+            for i in 0..<times.count where kicks[i] > 0 {
+                let w = 0.5 + 0.5 * cos(Double.pi * min(1, (now - times[i]) / windowSeconds))
+                let x = (times[i] - now) / p
+                let pos = (x - x.rounded(.down)) * Double(bins)
+                let b = Int(pos), fr = pos - Double(b)
+                h[b % bins] += w * kicks[i] * (1 - fr)
+                h[(b + 1) % bins] += w * kicks[i] * fr
+            }
+            let current = hasTempo ? (t0 - now) / period : 0
+            func score(_ b: Int) -> Double {
+                var s = 0.0
+                for k in -3...3 { s += h[(b + k + bins) % bins] * (1 - abs(Double(k)) / 4) }
+                guard hasTempo else { return s }
+                let distance = Double(b) / Double(bins) - current
+                return s * (1 + RoomTuning.phaseStickiness * cos(2 * Double.pi * distance))
+            }
+            var best = 0, bestScore = 0.0
+            for b in 0..<bins {
+                let s = score(b)
+                if s > bestScore { best = b; bestScore = s }
+            }
+            guard bestScore > 0 else { return nil }
+            // Centroid around the peak.
+            var m = 0.0, sum = 0.0
+            for k in -3...3 {
+                let v = h[(best + k + bins) % bins]
+                m += v * Double(k); sum += v
+            }
+            return now + (Double(best) + (sum > 0 ? m / sum : 0)) / Double(bins) * p
+        }
     }
 
     private mutating func ensureScratch(_ n: Int) {
@@ -302,7 +360,7 @@ public struct TempoTracker: Sendable {
             pendingBPM = e.bpm
             pendingCount = 1
         }
-        if pendingCount >= 3 || previousConfidence < Self.lowConfidenceForJump {
+        if pendingCount >= jumpAgreement || previousConfidence < lowConfidenceForJump {
             jump(to: e, now: now)
             pendingCount = 0
         }
@@ -416,6 +474,14 @@ public struct TempoTracker: Sendable {
         pendingCount = 0
     }
 
+    /// Switches between the line-input settings and the ones for a microphone in a room.
+    mutating func setRoomProfile(_ on: Bool) {
+        clearData()
+        phaseFromKick = on
+        jumpAgreement = on ? RoomTuning.jumpAgreement : 3
+        lowConfidenceForJump = on ? RoomTuning.lowConfidenceForJump : Self.lowConfidenceForJump
+    }
+
     /// Drops the onset history but keeps the tempo model (e.g. after a drop, so the
     /// resumed PLL isn't fed breakdown / build-up material). Estimates restart
     /// once `minDataSeconds` of new data exist.
@@ -459,6 +525,7 @@ public struct TempoTracker: Sendable {
     private mutating func clearData() {
         times.removeAll(keepingCapacity: true)
         values.removeAll(keepingCapacity: true)
+        kicks.removeAll(keepingCapacity: true)
         lastUpdateTime = -Double.infinity
         pendingCount = 0
     }
