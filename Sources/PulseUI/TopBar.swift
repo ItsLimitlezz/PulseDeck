@@ -148,6 +148,14 @@ private struct StatusLine: View {
                 .font(Theme.ui(10.5, .medium))
                 .foregroundStyle(Theme.textDim)
                 .lineLimit(1)
+            if let tempo = meter.tempoSource.shortLabel {
+                Text(tempo)
+                    .font(Theme.ui(10.5, .medium))
+                    .foregroundStyle(meter.tempoSource.clock == .following ? Theme.accent : Theme.amber)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                    .help("Tempo source (Safety tab)")
+            }
             if st.state == .running && !meter.hasSignal {
                 Text("NO SIGNAL").font(Theme.ui(9, .heavy)).foregroundStyle(Theme.amber)
             }

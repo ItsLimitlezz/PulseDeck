@@ -36,6 +36,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     public internal(set) var hasSignal = false
     public internal(set) var hasTempo = false
     public internal(set) var renderStats = RenderStats()
+    public internal(set) var tempoSource = TempoSourceStatus()
     public init() {}
 }
 
@@ -878,6 +879,8 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     private func pollAudio() {
         let st = audio.status
         if st != meter.status { meter.status = st }
+        let ts = audio.tempoSourceStatus
+        if ts != meter.tempoSource { meter.tempoSource = ts }
         let f = audio.frames.latest()
         if f.locked != meter.locked { meter.locked = f.locked }
         if f.hasSignal != meter.hasSignal { meter.hasSignal = f.hasSignal }

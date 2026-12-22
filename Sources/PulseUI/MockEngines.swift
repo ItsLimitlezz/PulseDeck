@@ -17,6 +17,9 @@ public final class MockAudioEngine: AudioEngineProtocol {
     public var simulatedBuildup: Float = 0
     public var simulatedDropTime: Double = 0
 
+    /// Tempo-source state to show (for UI testing).
+    public var tempoSourceStatus = TempoSourceStatus()
+
     private var clock = BeatClock(bpm: 126, t0: HostClock.now())
     private var locked = false
     private var timer: Timer?
