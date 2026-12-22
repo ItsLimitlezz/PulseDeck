@@ -24,6 +24,7 @@ public final class AudioEngine: AudioEngineProtocol {
     private var session = 0
     private var monitor: Timer?
     private var runningSince = 0.0
+    private var djLink: ProDJLinkSource?
 
     public init() {
         let bus = AudioFrameBus()
@@ -47,6 +48,7 @@ public final class AudioEngine: AudioEngineProtocol {
         analysis.startIfNeeded()
         analysis.attach(sink)
         sendLiveSettings(settings)
+        applyTempoSource(settings)
         status = AudioStatus(state: .starting, sourceName: settings.source.displayName)
         startMonitor()
         let handler = eventHandler(session: sid)
@@ -121,6 +123,7 @@ public final class AudioEngine: AudioEngineProtocol {
         let old = settings
         settings = new
         sendLiveSettings(new)
+        applyTempoSource(new)
         testBeat?.bpm.store(new.testBPM)
         guard status.state != .stopped else { return }
         var restart = old.source != new.source
@@ -134,6 +137,35 @@ public final class AudioEngine: AudioEngineProtocol {
     }
 
     public func availableInputDevices() -> [AudioDeviceInfo] { CA.inputDevices() }
+
+    // MARK: Tempo source
+
+    /// Runs next to the audio source and independently of it: it keeps going while audio is stopped.
+    private func applyTempoSource(_ s: AudioSettings) {
+        switch s.tempoSource {
+        case .audio:
+            guard djLink != nil else { return }
+            djLink?.stop()
+            djLink = nil
+            analysis.send(.externalEnabled(false))
+        case .proDJLink:
+            if djLink == nil {
+                analysis.startIfNeeded()
+                analysis.send(.externalEnabled(true))
+                let source = ProDJLinkSource { [analysis] in analysis.send(.external($0)) }
+                djLink = source
+                source.start()
+            }
+            djLink?.select(player: s.proDJLinkPlayer)
+        }
+    }
+
+    public var tempoSourceStatus: TempoSourceStatus {
+        guard let djLink else { return TempoSourceStatus() }
+        var s = djLink.status(now: HostClock.now())
+        s.clock = analysis.externalState
+        return s
+    }
 
     // MARK: Manual tempo controls
 
