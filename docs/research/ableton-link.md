@@ -2,6 +2,24 @@
 
 > **Update, 22 December 2026:** PulseDeck moved from MIT to GPL v3 or later (option B). Link can now be built in, and the
 > brand terms were reworded as suggested below. The rest of this page was written while PulseDeck was still MIT.
+>
+> **Built, 22 December 2026:** Ableton Link is now a tempo source in PulseDeck. Where it differs from this page:
+>
+> - Link is compiled into the app (target `CAbletonLink`, used by `PulseAudio/AbletonLinkSource.swift`). There is no helper
+>   program and no pipe, so the scripts sign nothing extra. They copy the Link and Asio notices into the app.
+> - Link 4.1.1 and its Asio are vendored as unmodified headers in `Sources/CAbletonLink/vendor`. No private
+>   `ASIO_VERSION_NAMESPACE` is set.
+> - *Set for everyone* (set the session tempo) is in the first version. Detected tempo is still never sent.
+> - New: while PulseDeck is alone it keeps the empty session at the tempo and bar it hears, so an app that joins later starts
+>   in time. It never moves a live session: it founds a new one, seeded before it goes on the network, and renews it every
+>   20 s. Link keeps the older of two sessions, so a DJ's own session always wins. `forceBeatAtTime` is not used.
+> - Tap, nudge, ×2, ÷2 and 1 stay enabled. They move only PulseDeck, and the panel says so.
+> - Link is one of three choices under *Tempo* (Audio, Ableton Link, PRO DJ LINK), not an Enabled/Disabled switch.
+> - Tempo is accepted from 20 to 400 BPM, the external clock's range, not Link's 20 to 999. There is no separate Link
+>   latency value.
+> - The session is read 40 times a second. Link's callbacks are not used.
+> - Start/stop sync is not used, as planned.
+> - Not done yet: live tests with Ableton Live and LinkHut, and the permission prompt from a notarised DMG.
 
 Researched 22 December 2026. No Link code was added to PulseDeck, and Ableton was not contacted.
 This is not legal advice. **Fact** means a source says it. **Interpretation** is my reading.

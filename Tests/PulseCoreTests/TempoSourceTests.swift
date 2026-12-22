@@ -26,6 +26,24 @@ final class TempoSourceTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(AudioSettings.self, from: JSONEncoder().encode(s)), s)
     }
 
+    func testAbletonLinkSurvivesSavingAShow() throws {
+        var show = Show.makeDefault()
+        show.audio.tempoSource = .abletonLink
+        let loaded = try JSONDecoder().decode(Show.self, from: JSONEncoder().encode(show))
+        XCTAssertEqual(loaded.audio.tempoSource, .abletonLink)
+        XCTAssertEqual(loaded.audio, show.audio)
+        // The name in the file is the format: renaming the case would turn saved shows back to audio.
+        XCTAssertEqual(try decode(#"{"tempoSource":"abletonLink"}"#).tempoSource, .abletonLink)
+    }
+
+    /// A show saved before Ableton Link existed, following CDJs.
+    func testShowsFromBeforeAbletonLinkStillLoad() throws {
+        let s = try decode(#"{"source":"file","tempoSource":"proDJLink","proDJLinkPlayer":2}"#)
+        XCTAssertEqual(s.source, .file)
+        XCTAssertEqual(s.tempoSource, .proDJLink)
+        XCTAssertEqual(s.proDJLinkPlayer, 2)
+    }
+
     /// CDJs play into a mixer this Mac can't hear: "fade to black when the music stops" must not black out the show.
     func testUnheardDecksDoNotFadeToBlack() {
         var f = AudioFrame()

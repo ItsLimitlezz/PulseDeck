@@ -1,23 +1,26 @@
 import SwiftUI
 import PulseCore
 
-/// Where tempo and beat come from: audio analysis or (experimental) PRO DJ LINK players on the network.
+/// Where tempo and beat come from: audio analysis, Ableton Link, or (experimental) PRO DJ LINK players on the network.
 /// Opened from the status line under the audio source.
 struct TempoSourcePanel: View {
     let model: AppModel
 
     var body: some View {
-        let external = model.show.audio.tempoSource != .audio
+        let kind = model.show.audio.tempoSource
         Panel("Tempo source", systemImage: "metronome", tone: .accent) {
-            if external { Text("Experimental").font(Theme.label).foregroundStyle(Theme.onAccent) }
+            if kind == .proDJLink { Text("Experimental").font(Theme.label).foregroundStyle(Theme.onAccent) }
         } content: {
             VStack(alignment: .leading, spacing: 8) {
-                PillPicker(options: [(TempoSourceKind.audio, "Audio"), (.proDJLink, "PRO DJ LINK (experimental)")],
+                PillPicker(options: [(TempoSourceKind.audio, "Audio"), (.abletonLink, "Ableton Link"), (.proDJLink, "PRO DJ LINK")],
                            selection: model.binding(\.audio.tempoSource))
-                if external {
-                    ProDJLinkDetail(model: model, meter: model.meter)
-                } else {
+                switch kind {
+                case .audio:
                     note("PulseDeck finds the tempo by listening to the audio source.")
+                case .proDJLink:
+                    ProDJLinkDetail(model: model, meter: model.meter)
+                case .abletonLink:
+                    AbletonLinkDetail(model: model, meter: model.meter)
                 }
             }
         }
@@ -38,25 +41,7 @@ private struct ProDJLinkDetail: View {
     var body: some View {
         let status = meter.tempoSource
         VStack(alignment: .leading, spacing: 8) {
-            // Magenta while a player drives the tempo; amber or red when it does not.
-            Text(status.summary)
-                .font(Theme.ui(12, .semibold))
-                .foregroundStyle(Theme.onAccent)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 10).padding(.vertical, 7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(status.color))
-            if let message = status.message {
-                Text(message)
-                    .font(Theme.caption)
-                    .foregroundStyle(status.failed ? Theme.amber : Theme.textDim)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let pane = status.permissionPane {
-                Button { pane.open() } label: { Label("Open settings", systemImage: "gearshape") }
-                    .buttonStyle(ChipButtonStyle())
-                    .help("Opens \(pane.title)")
-            }
+            StatusLines(status: status)
             if !status.failed {
                 FieldRow(label: "Follow", labelWidth: 48) { followMenu(status) }
                 if !status.players.isEmpty {
@@ -77,6 +62,34 @@ private struct ProDJLinkDetail: View {
             Divider()
             ForEach(1...6, id: \.self) { n in
                 Button(found[n].map { "Player \(n)  (\($0))" } ?? "Player \(n)") { model.show.audio.proDJLinkPlayer = n }
+            }
+        }
+    }
+}
+
+private struct StatusLines: View {
+    let status: TempoSourceStatus
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Magenta while the source drives the tempo; amber or red when it does not.
+            Text(status.summary)
+                .font(Theme.ui(12, .semibold))
+                .foregroundStyle(Theme.onAccent)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(status.color))
+            if let message = status.message {
+                Text(message)
+                    .font(Theme.caption)
+                    .foregroundStyle(status.failed ? Theme.amber : Theme.textDim)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let pane = status.permissionPane {
+                Button { pane.open() } label: { Label("Open settings", systemImage: "gearshape") }
+                    .buttonStyle(ChipButtonStyle())
+                    .help("Opens \(pane.title)")
             }
         }
     }
@@ -132,6 +145,72 @@ private struct PlayerRow: View {
     }
 }
 
+private struct AbletonLinkDetail: View {
+    let model: AppModel
+    let meter: MeterModel
+    /// What the field shows: the session's tempo, or what the user is typing.
+    @State private var text = ""
+    /// The user changed the text and has not sent it.
+    @State private var dirty = false
+    @State private var rejected = false
+    @FocusState private var editing: Bool
+
+    private static let range = 20.0...400.0
+
+    var body: some View {
+        let status = meter.tempoSource
+        let together = status.peers > 0
+        VStack(alignment: .leading, spacing: 8) {
+            StatusLines(status: status)
+            if together {
+                FieldRow(label: "Tempo", labelWidth: 48) {
+                    TextField("BPM", text: $text)
+                        .darkField()
+                        .frame(width: 72)
+                        .focused($editing)
+                        .onSubmit { send() }
+                    Text("BPM").font(Theme.label).foregroundStyle(Theme.textDim)
+                    Spacer(minLength: 0)
+                    Button("Set for everyone") { send() }
+                        .buttonStyle(ChipButtonStyle())
+                        .help("Changes the tempo in every app in the Link session")
+                }
+                if rejected {
+                    Text("Enter a tempo from 20 to 400 BPM").font(Theme.caption).foregroundStyle(Theme.red)
+                }
+            }
+            note("Follows the tempo and bar that Link apps share. PulseDeck never sends them the tempo it hears."
+                 + (together ? " Theirs changes only when you press Set for everyone." : "")
+                 + " Tap, nudge, ×2, ×½ and 1 move only PulseDeck. Bands, kick and song sections still come from the audio source.")
+        }
+        .onChange(of: status.sessionBPM, initial: true) { _, new in
+            // Never replace what the user is typing.
+            guard let new, !(editing && dirty) else { return }
+            text = Self.shown(new)
+        }
+        .onChange(of: text) { _, new in
+            dirty = new != status.sessionBPM.map(Self.shown)
+            rejected = false
+        }
+    }
+
+    /// Sends what the field says now, also when the click came before the field was committed.
+    private func send() {
+        guard let bpm = Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")),
+              Self.range.contains(bpm) else {
+            rejected = true
+            return
+        }
+        model.audio.setSessionTempo(bpm)
+        editing = false
+        dirty = false
+    }
+
+    private static func shown(_ bpm: Double) -> String {
+        bpm.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
+    }
+}
+
 extension TempoSourceStatus {
     var color: Color {
         if failed { return Theme.red }
@@ -145,6 +224,15 @@ extension TempoSourceStatus {
     /// One line saying what drives the visuals right now.
     var summary: String {
         if failed { return "Not connected. Tempo comes from audio" }
+        if kind == .abletonLink {
+            switch clock {
+            case .following where peers > 0:
+                return "Following Link. \(peers) other \(peers == 1 ? "app" : "apps")"
+            case .following, .holding: return "Link apps left. Holding their tempo"
+            case .locked: return "Tempo locked. Link is ignored"
+            case .searching, .off: return peers > 0 ? "Joining the Link session" : "No Link apps yet. Tempo comes from audio"
+            }
+        }
         let who = followedID.map { "Player \($0)" } ?? "player"
         switch clock {
         case .following: return "Following \(who)" + (followReason.map { " (\($0))" } ?? "")
@@ -158,7 +246,7 @@ extension TempoSourceStatus {
     var shortLabel: String? {
         guard kind != .audio else { return nil }
         switch clock {
-        case .following, .holding: return followedID.map { "Tempo: player \($0)" }
+        case .following, .holding: return kind == .abletonLink ? "Tempo: Link" : followedID.map { "Tempo: player \($0)" }
         case .locked: return "Tempo: locked"
         case .searching, .off: return "Tempo: audio"
         }

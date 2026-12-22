@@ -21,6 +21,9 @@ FIRST RUN
     System Settings → Privacy & Security → Screen & System Audio Recording →
     "System Audio Recording Only" → turn on PulseDeck, then restart PulseDeck.
   • The BPM locks within a few seconds. No music handy? Choose "Test beat" as the source.
+  • Ableton Link, PRO DJ LINK and the phone companion use your network. macOS asks for "Local Network"
+    permission the first time. Allow it. If you clicked Don't Allow:
+    System Settings → Privacy & Security → Local Network → turn on PulseDeck.
 
 QUICK TOUR
   • Looks tab → "Load genre bank" fills the 8 columns with ready-made styles. Press 1–8 to switch.
@@ -39,6 +42,8 @@ KEYS
 LICENCE
   Free software under the GNU GPL, version 3 or later, with no warranty. The licence is inside the app
   (Contents/Resources/LICENSE.txt). Source code: https://github.com/ItsLimitlezz/PulseDeck
+  PulseDeck includes Ableton Link (© Ableton AG, GNU GPL version 2 or later) and Asio (© Christopher M. Kohlhoff,
+  Boost Software License 1.0). Their notices are in Contents/Resources/Licenses.
 
 FOLLOW
   TWITCH /its_limitlezz · KICK /itslimitlezz · IG @its_limitlezz · YT @Its_limitlezz

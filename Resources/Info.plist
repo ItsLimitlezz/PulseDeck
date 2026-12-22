@@ -48,7 +48,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 LIMITLEZZ. GNU GPL v3 or later.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>PulseDeck uses your local network to connect phones you pair and to follow the beat of DJ players (PRO DJ LINK).</string>
+	<string>PulseDeck uses your local network to connect phones you pair, to sync tempo with Ableton Link apps and to follow DJ players (PRO DJ LINK).</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>PulseDeck listens to the music in the room through your microphone, or to an audio input you choose (an interface, BlackHole or Loopback), to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
 	<key>NSPrincipalClass</key>

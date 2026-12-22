@@ -100,9 +100,12 @@ public struct AudioFrame: Sendable, BitwiseCopyable {
     /// True once a tempo estimate exists (≥ 3 s of data or a tap tempo).
     public var hasTempo: Bool
 
-    /// True while an external tempo source (e.g. a CDJ on the network) is sending beats: music is playing somewhere,
-    /// even if the audio source can't hear it.
+    /// True while players on the network (CDJs) are sending beats: music is playing somewhere, even if the audio source
+    /// can't hear it. An Ableton Link session keeps counting when the music stops, so it only counts as long as the audio
+    /// source has never heard anything (nothing is connected to it).
     public var externalPlaying: Bool
+    /// True while `clock` comes from an external tempo source rather than from the audio.
+    public var externalDriving: Bool
 
     /// Beat / bar position at `time` (convenience; prefer `clock.beat(at:)`).
     public var beat: Double
@@ -151,6 +154,7 @@ public struct AudioFrame: Sendable, BitwiseCopyable {
         hasSignal = false
         hasTempo = false
         externalPlaying = false
+        externalDriving = false
         beat = 0
         bar = 0
         bass = 0; mid = 0; high = 0; level = 0; kick = 0; onset = 0

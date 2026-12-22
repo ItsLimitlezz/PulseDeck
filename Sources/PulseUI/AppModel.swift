@@ -938,9 +938,11 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     private func pollAudio() {
         let st = audio.status
         if st != meter.status { meter.status = st }
-        let ts = audio.tempoSourceStatus
-        if ts != meter.tempoSource { meter.tempoSource = ts }
         let f = audio.frames.latest()
+        var ts = audio.tempoSourceStatus
+        // LOCK set while the audio drove: the source is ignored just the same, but its clock still says searching.
+        if f.locked, ts.kind != .audio, ts.clock == .searching { ts.clock = .locked }
+        if ts != meter.tempoSource { meter.tempoSource = ts }
         if f.locked != meter.locked { meter.locked = f.locked }
         if f.hasSignal != meter.hasSignal { meter.hasSignal = f.hasSignal }
         if f.hasTempo != meter.hasTempo { meter.hasTempo = f.hasTempo }
@@ -1007,7 +1009,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
             MainActor.assumeIsolated { self?.refreshDisplays() }
         })
         observers.append(nc.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.phone.shutdown(); self?.autosaveNow(); self?.library.saveNow() }
+            MainActor.assumeIsolated { self?.phone.shutdown(); self?.autosaveNow(); self?.library.saveNow(); self?.audio.shutdown() }
         })
     }
 

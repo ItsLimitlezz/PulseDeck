@@ -38,12 +38,11 @@ void PDLinkSetTempo(PDLink *link, double bpm) {
     link->link.commitAppSessionState(state);
 }
 
-bool PDLinkPrepareAlone(PDLink *link, double bpm, double position, double hostSeconds) {
-    if (link->link.numPeers() > 0) { return false; }
+void PDLinkSeed(PDLink *link, double bpm, double position, double hostSeconds) {
+    if (link->link.isEnabled()) { return; }
     auto state = link->link.captureAppSessionState();
     const auto time = micros(hostSeconds);
     state.setTempo(bpm, time);
-    state.requestBeatAtTime(position, time, quantum);   // with a peer this would only wait for the session's own bar
-    link->link.commitAppSessionState(state);
-    return true;
+    state.requestBeatAtTime(position, time, quantum);
+    link->link.commitAppSessionState(state);   // enabling founds a session that carries on from here
 }

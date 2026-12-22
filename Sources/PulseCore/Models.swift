@@ -801,7 +801,7 @@ public struct AudioSettings: Codable, Sendable, Equatable {
     public var holdTempoInBreakdowns: Bool = true
     /// Song-section detection sensitivity 0 (only obvious breakdowns) ... 1 (twitchy).
     public var sectionSensitivity: Float = 0.5
-    /// What drives tempo and beat phase (experimental: anything but `.audio`).
+    /// What drives tempo and beat phase (PRO DJ LINK is experimental).
     public var tempoSource: TempoSourceKind = .audio
     /// PRO DJ LINK player to follow; nil = automatic.
     public var proDJLinkPlayer: Int? = nil

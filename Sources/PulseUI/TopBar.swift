@@ -170,7 +170,7 @@ private struct StatusLine: View {
             .buttonStyle(ChipButtonStyle(color: meter.tempoSource.clock == .following ? Theme.hot : Theme.amber, isOn: tempo != nil,
                                          height: 20, fontSize: 11))
             .layoutPriority(1)
-            .help("Tempo source: the audio, or PRO DJ LINK players on the network")
+            .help("Tempo source: the audio, Ableton Link, or PRO DJ LINK players on the network")
             .popover(isPresented: $showTempoSource, arrowEdge: .bottom) {
                 TempoSourcePanel(model: model).frame(width: 360).background(Theme.panel)
             }

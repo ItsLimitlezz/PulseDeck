@@ -33,6 +33,9 @@ public struct ExternalClock: Sendable {
     /// True while the published clock should come from here rather than from audio analysis.
     public var isDriving: Bool { state == .following || state == .holding || state == .locked }
 
+    /// The source's reports mean that music is playing (see `TimingObservation.playing`).
+    public private(set) var sourcePlaying = false
+
     // Model in the source's own beats: beat(t) = (t − t0) / period.
     private var bpm = 120.0
     private var t0 = 0.0
@@ -80,6 +83,7 @@ public struct ExternalClock: Sendable {
         guard state != .off, o.time.isFinite, o.bpm.isFinite, Self.validBPM.contains(o.bpm),
               o.position.isFinite, (0..<4).contains(o.position) else { return }
         if frozen || state == .locked { return }
+        sourcePlaying = o.playing
 
         guard isDriving else {
             bpm = current.bpm

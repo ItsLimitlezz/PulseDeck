@@ -160,7 +160,8 @@ public final class HopAnalyzer: @unchecked Sendable {
         f.clock = activeClock(offset: tracker.offset)
         f.locked = tracker.isLocked
         f.hasTempo = hasActiveTempo
-        f.externalPlaying = external.state == .following
+        f.externalPlaying = external.state == .following && (external.sourcePlaying || loudLevelTime == 0)
+        f.externalDriving = external.isDriving
         switch external.state {
         case .following, .locked: f.confidence = 1
         case .holding: f.confidence = 0.5

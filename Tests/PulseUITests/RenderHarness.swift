@@ -111,6 +111,12 @@ final class RenderHarness: XCTestCase {
         model.show.audio.tempoSource = .proDJLink
         try await shoot(model, "10-pro-dj-link", [Self.laptop, Self.small])
         try await shoot("11-tempo-source-players", panel(TempoSourcePanel(model: model)), CGSize(width: 384, height: 380))
+        var link = TempoSourceStatus()
+        link.kind = .abletonLink; link.clock = .following; link.peers = 2; link.sessionBPM = 126
+        audio.tempoSourceStatus = link
+        model.show.audio.tempoSource = .abletonLink
+        try await shoot(model, "11-ableton-link", [Self.laptop])
+        try await shoot("11-ableton-link-panel", panel(TempoSourcePanel(model: model)), CGSize(width: 384, height: 300))
         audio.tempoSourceStatus = TempoSourceStatus()
         model.show.audio.tempoSource = .audio
         audio.simulatedMessage = "PulseDeck needs permission to hear other apps."

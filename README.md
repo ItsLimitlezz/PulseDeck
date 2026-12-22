@@ -10,7 +10,7 @@ A native macOS club visualizer / VJ app. PulseDeck plays your video clips and au
 screens (landscape, vertical, rotated LED panels, multi-monitor walls, projectors on real objects), listens to what your Mac is
 playing or to the music in the room, detects the BPM and beat phase, and locks everything to it.
 
-Swift 6 · SwiftUI control surface · AppKit + Metal outputs · Core Audio process taps · no third-party dependencies.
+Swift 6 · SwiftUI control surface · AppKit + Metal outputs · Core Audio process taps · [Ableton Link](https://github.com/Ableton/link) built in · no packages to download.
 Requires **macOS 14.2+ on Apple Silicon**; building needs Xcode 16 or newer.
 
 ![The control window: clip grid, tempo, preview and effects](docs/app.png)
@@ -97,7 +97,7 @@ a 2×1 wall) and writes PNG snapshots and a log to the folder. Generate the test
 | **ScreenCaptureKit** | *Screen & System Audio Recording* | System Settings → Privacy & Security → **Screen & System Audio Recording** → enable **PulseDeck** (relaunch after granting) |
 | **Microphone** / **Input device** | *Microphone* | System Settings → Privacy & Security → **Microphone** → enable **PulseDeck** |
 | Audio file / Test beat | none | — |
-| Phone companion, PRO DJ LINK (not audio sources) | *Local Network* | System Settings → Privacy & Security → **Local Network** → enable **PulseDeck** |
+| Phone companion, Ableton Link, PRO DJ LINK (not audio sources) | *Local Network* | System Settings → Privacy & Security → **Local Network** → enable **PulseDeck** |
 
 macOS asks the first time you start a source. If you denied it, PulseDeck shows a banner with an **Open System Settings**
 button that jumps to the right pane. A denied process tap often just delivers silence, so PulseDeck also warns when the tap
@@ -121,6 +121,14 @@ Pick a source in the top bar:
    playing from decks or a mixer into the interface). Choose the device in the picker.
 5. **Audio file** — plays a file through the default output and analyses it (handy for testing).
 6. **Test beat** — silent synthetic kick + offbeat hats at a chosen BPM, for checking tempo lock and visuals without music.
+
+**Ableton Link.** Under *Tempo* in the top bar PulseDeck can join the Link session on your network. When other Link apps are
+there, it follows the tempo and bar they share. It never sends the tempo it hears; **Set for everyone** is the only control that
+changes the tempo for the other apps. While it is alone it keeps the empty session at the tempo and bar it hears, so an app that
+joins later starts in time with the music. If the others leave, it holds their tempo for a few seconds and then goes back to audio.
+Tap, nudge, ×2, ÷2 and 1 move only PulseDeck. Link's start/stop sync is not used. Bands, kick and song sections still come from the
+audio source. Use Link on one PulseDeck at a time: two of them alone would
+follow each other instead of the music. It has not been tested against Ableton Live yet.
 
 **PRO DJ LINK (experimental).** Under *Tempo* in the top bar PulseDeck can take the tempo and beat from CDJs and compatible
 players on the same network. It only listens and sends nothing; bands, kick and song sections still come from the audio source. It
@@ -227,12 +235,11 @@ Done:
 - [x] **Better screen mapping.** Test patterns, real-world sizes and gaps, and saved layouts for each venue.
 - [x] **Projection mapping.** Corner pinning, curves, masks, separate surfaces and projector blending.
 - [x] **Phone companion.** Run the show from a paired phone on the same Wi-Fi.
+- [x] **Ableton Link.** Follow the tempo and bar of Ableton Live and other Link apps on the same network, and set the tempo
+      for everyone when you choose to. Still to do: test it against Ableton Live itself.
 
 Exploring:
 
-- [ ] **Ableton Link.** Share tempo and beat with Ableton Live and the many other apps that support Link on the same network,
-      so everything runs at one BPM. Its GPL licence
-      fits PulseDeck's, so it can be built in.
 - [ ] **PRO DJ LINK (Pioneer DJ / AlphaTheta).** In the app as an experimental, listen-only tempo source. Still to do: test it on
       real players.
 
@@ -247,3 +254,13 @@ its full source code under the same licence. It comes with no warranty. Versions
 As section 7(e) of the licence allows, no trademark rights are granted: the LIMITLEZZ name, wordmark, ZZ mark and app icon identify
 LIMITLEZZ, so if you ship your own version, use your own name and artwork (`Sources/PulseUI/Brand.swift`, `scripts/make-icon.swift`). The bundled font (Hanken Grotesk) is under the
 [SIL Open Font License](Resources/Fonts/OFL.txt).
+
+PulseDeck includes two unmodified third-party libraries, compiled into the app (see
+[`Sources/CAbletonLink/vendor`](Sources/CAbletonLink/vendor/README.md)):
+
+- [Ableton Link](https://github.com/Ableton/link) 4.1.1, © Ableton AG, under the
+  [GNU GPL, version 2 or later](Sources/CAbletonLink/vendor/link/LICENSE.md). PulseDeck uses it under version 3 or later.
+- [Asio](https://github.com/chriskohlhoff/asio), © Christopher M. Kohlhoff, under the
+  [Boost Software License 1.0](Sources/CAbletonLink/vendor/asio/LICENSE_1_0.txt).
+
+Both notices are also inside the app, in `Contents/Resources/Licenses`.

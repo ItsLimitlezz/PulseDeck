@@ -1,12 +1,15 @@
 # PulseDeck architecture
 
-Native macOS VJ / club-visualizer. Swift 6 (language mode 6), SwiftPM, macOS 14.2+, Apple Silicon. No third-party dependencies.
+Native macOS VJ / club-visualizer. Swift 6 (language mode 6), SwiftPM, macOS 14.2+, Apple Silicon. One third-party dependency, vendored as
+headers and compiled in: Ableton Link 4.1.1 with the standalone Asio it needs (`Sources/CAbletonLink/vendor/README.md`). No package downloads.
 
 ```
 Sources/
   CPulseAtomics/   C11 lock-free primitives: SPSC float ring, seqlock, atomics
+  CAbletonLink/    C++17: a small C API (`PDLink…`) over the vendored Ableton Link headers (vendor/link, vendor/asio)
   PulseCore/       Contracts: models (Show…), AudioFrame/BeatClock, engine protocols
-  PulseAudio/      Capture (process tap, SCK, input device, file, test beat), analysis, TempoTracker
+  PulseAudio/      Capture (process tap, SCK, input device, file, test beat), analysis, TempoTracker,
+                   external tempo sources (ExternalClock, AbletonLinkSource, PRO DJ LINK)
   PulseRender/     Metal engine: clip decoders, generators, compositor, master FX, LED look, outputs/walls
   PulseRemote/     Phone companion: local HTTP + WebSocket server, pairing, the embedded phone page
   PulseUI/         SwiftUI control surface + AppModel (state store, persistence, keyboard, autopilot)
@@ -20,7 +23,7 @@ scripts/bundle.sh  builds PulseDeck.app (Info.plist, signing, stable bundle id c
 ```
 
 Module dependency graph: `PulseAudio`, `PulseRender` and `PulseRemote` each depend **only on `PulseCore`** (and
-`CPulseAtomics`); `PulseUI` also uses `PulseRemote`. The engines never import each other; the app target connects them through the protocols in `PulseCore/Interfaces.swift`.
+`CPulseAtomics`); `PulseAudio` also uses `CAbletonLink`, and `PulseUI` also uses `PulseRemote`. The engines never import each other; the app target connects them through the protocols in `PulseCore/Interfaces.swift`.
 
 ## Data flow
 
@@ -96,10 +99,32 @@ one strobe budget across all phones. `PhoneControl` (PulseUI) applies commands o
 with a 1 s heartbeat; layout generation numbers reject taps on a grid that has changed since. `Phones.json` (mode 0600) stores key
 hashes only. Traffic is not encrypted.
 
+## Ableton Link
+`AudioSettings.tempoSource = .abletonLink` makes `AudioEngine` start an `AbletonLinkSource` next to the audio source. It owns one Link
+session through `CAbletonLink` and reads it on its own queue every 25 ms, using Link's app (not audio-thread) functions with a
+quantum of 4. Link's clock is the same host clock as `HostClock`, so readings need no conversion.
+
+- **With other apps in the session** each reading (tempo, position in the bar) goes to the analysis thread as a
+  `TimingObservation`, and `ExternalClock` turns it into the published `BeatClock`, as it does for PRO DJ LINK. Without reports it
+  shows `.holding` after 2.5 beats and hands back to the audio tracker after 5 s. Tap, nudge, ×2, ÷2, 1 and LOCK act on
+  `ExternalClock` only and never reach the session.
+- **Alone**, it keeps an empty session at the audio tracker's tempo and bar (if the tracker's confidence is at least 0.7), so an app
+  that switches Link on later starts in time. When two sessions meet, Link keeps the **older** one's tempo, so having no peers does
+  not make a live session safe to write to. PulseDeck therefore never moves one: it leaves it and founds a new one, seeded before
+  it goes on the network (`PDLinkSeed`). That happens when the session is off by more than 0.5 BPM or 0.15 beats (at most every
+  5 s), and every 20 s anyway, so a session that a DJ brings along, or that returns after a dropout, is the older one and wins.
+- **The session tempo** changes for everyone only through `AudioEngineProtocol.setSessionTempo` (the panel's *Set for everyone*),
+  clamped to 20–400 BPM. Detected tempo is never sent. Start/stop sync and `forceBeatAtTime` are not used.
+
+Audio analysis keeps running for bands, kick and sections. A Link session counts on when the music stops, so unlike CDJ beats it does
+not count as "music is playing" (`AudioFrame.externalPlaying`) once the audio source has heard something: the silence settings still
+work. Two PulseDecks alone in one session would follow each other and not the music; Link can't tell apps apart. Not yet tested against Ableton Live.
+
 ## App bundle & permissions
 `scripts/bundle.sh` → `build/PulseDeck.app`, bundle id `com.pulsedeck.app`, signed with the Apple Development identity if present
 (ad-hoc otherwise) so TCC grants survive rebuilds. Info.plist carries `NSAudioCaptureUsageDescription`,
-`NSMicrophoneUsageDescription`, `NSScreenCaptureUsageDescription`.
+`NSMicrophoneUsageDescription`, `NSScreenCaptureUsageDescription`, `NSLocalNetworkUsageDescription`. `bundle.sh` and `package.sh`
+copy PulseDeck's licence to `Contents/Resources/LICENSE.txt` and the Link and Asio notices to `Contents/Resources/Licenses`.
 
 ## Self-test flags (app target)
 - `--selftest-tempo <bpm>`: runs the test beat, prints BPM/confidence each second, exits 0 if 125.5–126.5 within 6 s (for 126).

@@ -187,6 +187,13 @@ public final class AudioEngine: AudioEngineProtocol {
 
     public func setSessionTempo(_ bpm: Double) { abletonLink?.setTempo(bpm) }
 
+    /// Without a goodbye the other Link apps would count PulseDeck as present for another 5 s.
+    public func shutdown() {
+        guard let abletonLink else { return }
+        abletonLink.stop()
+        AbletonLinkSource.queue.sync {}
+    }
+
     // MARK: Manual tempo controls
 
     public func tapTempo() { analysis.send(.tap(HostClock.now())) }

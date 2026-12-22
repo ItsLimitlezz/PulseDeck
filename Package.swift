@@ -26,6 +26,7 @@ let package = Package(
                 .define("LINK_PLATFORM_UNIX", to: "1"),
                 .define("ASIO_STANDALONE", to: "1"),
                 .define("ASIO_NO_TYPEID", to: "1"),
+                .define("NDEBUG", .when(configuration: .release)),   // no aborts on a failed assert during a show
             ]
         ),
 

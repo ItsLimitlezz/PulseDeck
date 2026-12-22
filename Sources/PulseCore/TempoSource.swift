@@ -32,13 +32,17 @@ public struct TimingObservation: Sendable, Equatable {
     public var knowsBar: Bool
     /// Identifies the player / peer; a change re-anchors the clock at once.
     public var sourceID: Int
+    /// True when a report means music is playing, as from a CDJ. An Ableton Link session keeps counting in silence.
+    public var playing: Bool
 
-    public init(time: Double, bpm: Double, position: Double, knowsBar: Bool = true, sourceID: Int = 0) {
+    public init(time: Double, bpm: Double, position: Double, knowsBar: Bool = true, sourceID: Int = 0,
+                playing: Bool = true) {
         self.time = time
         self.bpm = bpm
         self.position = position
         self.knowsBar = knowsBar
         self.sourceID = sourceID
+        self.playing = playing
     }
 }
 

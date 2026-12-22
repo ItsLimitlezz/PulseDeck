@@ -30,9 +30,9 @@ PDLinkState PDLinkRead(const PDLink *_Nonnull link);
 /// Changes the tempo for every app in the session. Only ever on the user's request.
 void PDLinkSetTempo(PDLink *_Nonnull link, double bpm);
 
-/// Puts tempo and downbeat where PulseDeck has them, but only while no other app is in the session.
-/// Returns false, changing nothing, when there is one.
-bool PDLinkPrepareAlone(PDLink *_Nonnull link, double bpm, double position, double hostSeconds);
+/// Sets the tempo and bar position a new session starts with. Does nothing once enabled: from then on other apps may be
+/// in the session, or about to join it, and it is no longer ours to move.
+void PDLinkSeed(PDLink *_Nonnull link, double bpm, double position, double hostSeconds);
 
 #ifdef __cplusplus
 }

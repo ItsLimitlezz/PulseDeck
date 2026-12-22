@@ -431,7 +431,7 @@ struct CellView: View {
     }
 
     /// Look clips are named "Look · Generator"; the column header already shows the look.
-    static func shortName(_ clip: Clip) -> String {
+    nonisolated static func shortName(_ clip: Clip) -> String {
         if let r = clip.name.range(of: " · ") { return String(clip.name[r.upperBound...]) }
         return clip.name
     }

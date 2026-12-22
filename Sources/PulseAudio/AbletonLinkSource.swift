@@ -6,11 +6,14 @@ import PulseCore
 /// What `AbletonLinkSource` needs from a Link session. The real one is `LinkLibrarySession`; tests use a fake.
 /// Every call is made on the source's own queue.
 protocol LinkSession: AnyObject {
-    func setEnabled(_ on: Bool)
-    func read() -> LinkReading
+    /// Leaves the session, if there is one, and founds a new one at this clock's tempo and bar (nil: 120 BPM).
+    /// Apps already on the network keep theirs: Link lets the older session win, so PulseDeck joins them.
+    func found(at clock: BeatClock?)
+    func leave()
+    /// Nil while not in a session.
+    func read() -> LinkReading?
+    /// Changes the tempo for everyone in the session.
     func setTempo(_ bpm: Double)
-    /// Moves an empty session to this tempo and bar position. Does nothing and returns false if another app is in it.
-    @discardableResult func prepareAlone(bpm: Double, position: Double, at time: Double) -> Bool
 }
 
 struct LinkReading: Equatable {
@@ -20,22 +23,49 @@ struct LinkReading: Equatable {
     /// Beats since the downbeat, 0..<4.
     var position: Double
     var peers: Int
+
+    var clock: BeatClock { BeatClock(bpm: bpm, t0: time - position * 60 / bpm) }
 }
 
 /// Ableton's own library.
 final class LinkLibrarySession: LinkSession {
-    private let link: OpaquePointer
+    private var link: OpaquePointer?
 
-    init(bpm: Double = 120) { link = PDLinkCreate(bpm) }
-    deinit { PDLinkDestroy(link) }
+    deinit { leave() }
 
-    func setEnabled(_ on: Bool) { PDLinkSetEnabled(link, on) }
-    func read() -> LinkReading {
+    func found(at clock: BeatClock?) {
+        leave()     // first, or the new session would find the old one and join it
+        let new = PDLinkCreate(clock?.bpm ?? 120)
+        if let clock {
+            let now = HostClock.now()
+            PDLinkSeed(new, clock.bpm, clock.position(at: now), now)
+        }
+        PDLinkSetEnabled(new, true)
+        link = new
+    }
+
+    /// Can take up to half a second: Link waits for its own threads.
+    func leave() {
+        if let link { PDLinkDestroy(link) }
+        link = nil
+    }
+
+    func read() -> LinkReading? {
+        guard let link else { return nil }
         let s = PDLinkRead(link)
         return LinkReading(time: s.hostSeconds, bpm: s.bpm, position: s.position, peers: Int(s.peers))
     }
-    func setTempo(_ bpm: Double) { PDLinkSetTempo(link, bpm) }
-    func prepareAlone(bpm: Double, position: Double, at time: Double) -> Bool { PDLinkPrepareAlone(link, bpm, position, time) }
+
+    func setTempo(_ bpm: Double) { if let link { PDLinkSetTempo(link, bpm) } }
+}
+
+extension BeatClock {
+    /// Beats since the downbeat, 0..<4.
+    func position(at t: Double) -> Double {
+        let b = bar(at: t)
+        let p = (b - b.rounded(.down)) * 4
+        return p < 4 ? p : 0
+    }
 }
 
 /// The Ableton Link tempo source.
@@ -44,27 +74,50 @@ final class LinkLibrarySession: LinkSession {
 /// them to the `ExternalClock`. Detected tempo is never sent, because it could be half or double, or come from the very
 /// music Link is steering. The session's tempo changes only through `setTempo`, on the user's request.
 ///
-/// Alone, PulseDeck keeps its own empty session at the tempo it hears, so an app that joins later starts in time
-/// with the music instead of at some default.
+/// Alone, PulseDeck keeps an empty session at the tempo it hears, so an app that switches Link on later starts in time
+/// with the music. "No peers" does not make that session safe to write to: another one may be about to merge with it (a
+/// Wi-Fi dropout ending, a laptop arriving), and then the **older** session's tempo wins. So a live session is never
+/// moved. The heard tempo goes into a new one before it is on the network, and an empty session is replaced every
+/// `renewSeconds` even if nothing changed, so it stays younger than any session a DJ brings along.
 ///
-/// Synchronization: the session and the timer's state belong to `queue`; `latest` is shared through a lock.
+/// Synchronization: the session and the timer's state belong to `queue`; `shared` is behind a lock.
 final class AbletonLinkSource: @unchecked Sendable {
     static let interval = 0.025
     static let tempoRange = 20.0...400.0
-    /// How often an empty session may be moved, and how far off it must be (BPM, beats).
-    static let prepareSeconds = 1.0
-    static let prepareTolerance = (bpm: 0.05, beats: 0.03)
+    /// An empty session is replaced this often, or, when the music is clearly different (a new track), after
+    /// `retuneSeconds`. Small corrections wait: an app that is just joining needs the session to stay put.
+    static let renewSeconds = 20.0
+    static let retuneSeconds = 5.0
+    /// When PulseDeck leaves one other app behind, that app founds a new session too. Sessions less than half a second
+    /// apart count as equally old and chance decides, so the next one here waits until it is clearly the younger.
+    static let rejoinSeconds = 1.5
+    static let tolerance = (bpm: 0.5, beats: 0.15)
 
-    private let queue = DispatchQueue(label: "PulseDeck.AbletonLink", qos: .userInteractive)
+    private struct Shared {
+        var running = false
+        var reading: LinkReading?
+        var aloneSince: Double?
+        /// Others have been in the session, so the network and its permission work.
+        var metOthers = false
+    }
+
+    /// One queue for every source, so the last one has left its session before the next founds one.
+    static let queue = DispatchQueue(label: "PulseDeck.AbletonLink", qos: .userInteractive)
+    private var queue: DispatchQueue { Self.queue }
+    /// When a session with others in it was last left. Belongs to `queue`.
+    nonisolated(unsafe) private static var leftOthers = -Double.infinity
     private let session: any LinkSession
     private let heard: @Sendable () -> BeatClock?
     private let onTiming: @Sendable (TimingObservation) -> Void
     private var timer: (any DispatchSourceTimer)?
-    private var lastPrepared = -Double.infinity
-    private let latest = OSAllocatedUnfairLock<LinkReading?>(initialState: nil)
-    private let aloneSince = OSAllocatedUnfairLock<Double?>(initialState: nil)
+    /// When the session was founded, or last had others in it (Link itself founds a new one when they leave).
+    private var founded: Double?
+    /// Others have been in this session. One of them may be on its way back in.
+    private var wasShared = false
+    private let shared = OSAllocatedUnfairLock(initialState: Shared(running: true))
 
-    /// `heard`: the clock found in the audio, if there is one to trust. Both closures run on the source's queue.
+    /// `heard`: the clock found in the audio, if there is one to trust. Both closures run on the source's queue;
+    /// `onTiming` must not call back into the source.
     init(session: any LinkSession = LinkLibrarySession(), heard: @escaping @Sendable () -> BeatClock?,
          onTiming: @escaping @Sendable (TimingObservation) -> Void) {
         self.session = session
@@ -74,16 +127,19 @@ final class AbletonLinkSource: @unchecked Sendable {
 
     /// The audio tracker's clock without latency compensation; nil while it is unsure or an external source drives.
     static func audioClock(in frame: AudioFrame) -> BeatClock? {
-        guard frame.hasTempo, !frame.externalPlaying, frame.confidence >= 0.7 else { return nil }
+        guard frame.hasTempo, !frame.externalDriving, frame.confidence >= 0.7 else { return nil }
         var c = frame.clock
         c.offset = 0
         return c
     }
 
+    /// Returns at once, like `stop`: founding and leaving a session can take a moment.
     func start() {
-        queue.sync {
+        shared.withLock { $0.running = true }
+        queue.async { [self] in
             guard timer == nil else { return }
-            session.setEnabled(true)
+            found { self.heard() }
+            founded = nil
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now(), repeating: Self.interval, leeway: .milliseconds(2))
             t.setEventHandler { [weak self] in self?.tick() }
@@ -92,14 +148,25 @@ final class AbletonLinkSource: @unchecked Sendable {
         }
     }
 
+    private func found(at clock: () -> BeatClock?) {
+        let wait = Self.leftOthers + Self.rejoinSeconds - HostClock.now()
+        if wait > 0 { Thread.sleep(forTimeInterval: wait) }     // the queue has nothing else to do
+        session.found(at: clock())
+        wasShared = false
+    }
+
+    /// No report comes after this returns.
     func stop() {
-        queue.sync {
+        let together = shared.withLock {
+            defer { $0 = Shared() }
+            return ($0.reading?.peers ?? 0) > 0
+        }
+        queue.async { [self] in
             timer?.cancel()
             timer = nil
-            session.setEnabled(false)
+            session.leave()
+            if together { Self.leftOthers = HostClock.now() }
         }
-        latest.withLock { $0 = nil }
-        aloneSince.withLock { $0 = nil }
     }
 
     /// Changes the tempo for every app in the session.
@@ -111,31 +178,48 @@ final class AbletonLinkSource: @unchecked Sendable {
 
     /// One reading. Runs on `queue` (tests call it directly, without `start`).
     func tick() {
-        let r = session.read()
-        latest.withLock { $0 = r }
-        aloneSince.withLock { $0 = r.peers > 0 ? nil : ($0 ?? r.time) }
-        if r.peers > 0 {
+        guard let r = session.read() else { return }
+        shared.withLock {
+            guard $0.running else { return }
+            $0.reading = r
+            $0.aloneSince = r.peers > 0 ? nil : ($0.aloneSince ?? r.time)
+            guard r.peers > 0 else { return }
+            $0.metOthers = true
             // `position` can round up to exactly 4.
-            onTiming(TimingObservation(time: r.time, bpm: r.bpm, position: r.position < 4 ? max(r.position, 0) : 0))
-        } else if r.time - lastPrepared >= Self.prepareSeconds, let c = heard() {
-            let bar = c.bar(at: r.time)
-            let position = (bar - bar.rounded(.down)) * 4
-            let off = (position - r.position).remainder(dividingBy: 4)
-            guard abs(c.bpm - r.bpm) > Self.prepareTolerance.bpm || abs(off) > Self.prepareTolerance.beats else { return }
-            lastPrepared = r.time
-            session.prepareAlone(bpm: c.bpm, position: position, at: r.time)
+            onTiming(TimingObservation(time: r.time, bpm: r.bpm, position: r.position < 4 ? max(r.position, 0) : 0,
+                                       playing: false))
         }
+        if r.peers > 0 { wasShared = true }
+        if r.peers == 0, let founded { renewIfNeeded(r, age: r.time - founded) } else { founded = r.time }
+    }
+
+    private func renewIfNeeded(_ r: LinkReading, age: Double) {
+        guard age >= Self.retuneSeconds else { return }
+        let music = heard()
+        if age < Self.renewSeconds {
+            guard let music else { return }
+            let off = (music.position(at: r.time) - r.position).remainder(dividingBy: 4)
+            guard abs(music.bpm - r.bpm) > Self.tolerance.bpm || abs(off) > Self.tolerance.beats else { return }
+        }
+        // Nothing heard: the new session carries on where this one is.
+        if wasShared {
+            session.leave()
+            Self.leftOthers = HostClock.now()
+        }
+        found { music ?? r.clock }
+        founded = r.time
     }
 
     func status(now: Double) -> TempoSourceStatus {
         var s = TempoSourceStatus()
         s.kind = .abletonLink
-        guard let r = latest.withLock({ $0 }) else { return s }
+        let shared = shared.withLock { $0 }
+        guard let r = shared.reading else { return s }
         s.peers = r.peers
         s.sessionBPM = r.bpm
-        if r.peers == 0, let since = aloneSince.withLock({ $0 }) {
+        if let since = shared.aloneSince, !shared.metOthers {
             if now - since > 8 {
-                s.message = "No other apps found. Switch on Link in the other app, put both on the same network, and allow PulseDeck under Privacy & Security → Local Network."
+                s.message = "Switch on Link in the other app, put both on the same network, and allow PulseDeck under Privacy & Security → Local Network."
                 s.permissionPane = .localNetwork
             } else {
                 s.message = "Looking for other apps…"

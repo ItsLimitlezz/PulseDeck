@@ -38,6 +38,10 @@ strip -S -x "$APP/Contents/MacOS/PulseDeck" 2>/dev/null || true
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 ditto Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp LICENSE "$APP/Contents/Resources/LICENSE.txt"
+# Notices of the libraries compiled into the app (see Sources/CAbletonLink/vendor/README.md).
+mkdir -p "$APP/Contents/Resources/Licenses"
+cp Sources/CAbletonLink/vendor/link/LICENSE.md "$APP/Contents/Resources/Licenses/Ableton Link.md"
+cp Sources/CAbletonLink/vendor/asio/LICENSE_1_0.txt "$APP/Contents/Resources/Licenses/Asio.txt"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
