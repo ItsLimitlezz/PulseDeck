@@ -10,7 +10,7 @@ struct PhonePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Panel("Phone", tone: phone.isOn ? .accent : .plain) {
+            Panel("Phone", systemImage: "iphone", tone: phone.isOn ? .accent : .plain) {
                 status
             } content: {
                 VStack(alignment: .leading, spacing: 8) {
@@ -56,7 +56,7 @@ private struct PairingPanel: View {
     let phone: PhoneControl
 
     var body: some View {
-        Panel("Pair a phone", tone: phone.pairing == nil ? .plain : .hot) {
+        Panel("Pair a phone", systemImage: "qrcode", tone: phone.pairing == nil ? .accent : .hot) {
             VStack(alignment: .leading, spacing: 10) {
                 if let pairing = phone.pairing, let link = phone.pairingURL {
                     Text("Scan this with the phone's camera and open the link.")
@@ -131,14 +131,15 @@ private struct PairedPanel: View {
     let phone: PhoneControl
 
     var body: some View {
-        Panel("Paired phones", tone: phone.phones.contains(where: \.connected) ? .accent : .plain) {
-            VStack(alignment: .leading, spacing: 8) {
+        // Magenta while someone is in control from a phone.
+        Panel("Paired phones", tone: phone.phones.contains(where: \.connected) ? .hot : .plain) {
+            VStack(alignment: .leading, spacing: 4) {
                 ForEach(phone.phones) { p in
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: p.name).font(Theme.label).foregroundStyle(Theme.text).lineLimit(1)
                             if p.connected {
-                                StatusText(text: "Connected", color: Theme.green)
+                                StatusText(text: "Connected", color: Theme.hot)
                             } else {
                                 Text("Last seen \(p.lastSeen.formatted(date: .abbreviated, time: .shortened))")
                                     .font(Theme.caption).foregroundStyle(Theme.textDim)
@@ -150,6 +151,8 @@ private struct PairedPanel: View {
                             .help("Disconnects this phone. It has to be paired again to come back.")
                             .accessibilityLabel("Remove \(p.name)")
                     }
+                    .padding(.horizontal, 8).padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(Theme.panelRaised))
                 }
             }
         }

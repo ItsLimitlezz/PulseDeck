@@ -47,13 +47,16 @@ private struct BankTab: View {
         Button { model.showBank(index) } label: {
             HStack(spacing: 5) {
                 if isLive {
-                    Circle().fill(isVisible ? Theme.onAccent : Theme.accent).frame(width: 6, height: 6)
+                    // Magenta: something in this bank is on the screens, also when another bank is shown.
+                    Image(systemName: "play.fill")
+                        .font(Theme.ui(9, .semibold))
+                        .foregroundStyle(isVisible ? Theme.onAccent : Theme.hotText)
                         .accessibilityLabel("Playing")
                 }
                 Text(name)
             }
         }
-        .buttonStyle(ChipButtonStyle(color: Theme.soft, isOn: isVisible, minWidth: 44, height: BankBar.height))
+        .buttonStyle(ChipButtonStyle(isOn: isVisible, minWidth: 44, height: BankBar.height))
         .overlay {
             if dropTargeted { RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(Theme.accent, lineWidth: 2) }
         }

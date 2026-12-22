@@ -41,7 +41,7 @@ public struct MainView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
         }
-        .background(GridStage().ignoresSafeArea())
+        .background(Theme.background.ignoresSafeArea())
         .font(Theme.ui(13))
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
@@ -119,7 +119,6 @@ private struct GridPanel: View {
         ClipGridView(model: model, headerWidth: headerWidth, cellSize: CGSize(width: cellW, height: cellH), scrollHeight: scrolls ? rowsH : nil)
             .padding(pad)
             .background(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).fill(Theme.panel))
-            .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.stroke))
     }
 }
 
@@ -129,10 +128,15 @@ private struct RightColumn: View {
     @Bindable var model: AppModel
 
     var body: some View {
+        GeometryReader { geo in column(height: geo.size.height) }
+    }
+
+    private func column(height: CGFloat) -> some View {
         VStack(spacing: 10) {
-            PreviewPanel(model: model)
+            // In a short window the picture gives up some height to the panel under it.
+            PreviewPanel(model: model, maxPictureHeight: height < 640 ? max(120, height * 0.28) : nil)
             MasterStrip(model: model)
-            PillPicker(options: RightPanelTab.allCases.map { ($0, $0.title) }, selection: $model.rightTab, height: 28)
+            TabStrip(options: RightPanelTab.allCases.map { ($0, $0.title) }, selection: $model.rightTab)
             if model.rightTab == .library {
                 LibraryPanel(model: model)   // has its own scrolling grid under a fixed search field
             } else {
@@ -145,11 +149,7 @@ private struct RightColumn: View {
                     case .autoVJ: AutoVJPanel(model: model)
                     case .screens: ScreensPanel(model: model)
                     case .phone: PhonePanel(phone: model.phone)
-                    case .system:
-                        VStack(spacing: 10) {
-                            SystemPanel(model: model)
-                            TempoSourcePanel(model: model)
-                        }
+                    case .system: SystemPanel(model: model)
                     }
                 }
                 .padding(.bottom, 8)

@@ -30,7 +30,7 @@ final class PhoneServerTests: XCTestCase {
         let log = EventLog()
         let server = PhoneServer(config: .init(file: folder.appendingPathComponent("Phones.json"))) { log.add($0) }
         server.load()
-        let enabled = try await log.first { if case .loaded(let on) = $0 { on } else { nil } }
+        let enabled = try await log.first { e -> Bool? in if case .loaded(let on) = e { return on }; return nil }
         XCTAssertFalse(enabled)
         XCTAssertFalse(log.all.contains { if case .state = $0 { true } else { false } })
     }
@@ -64,7 +64,7 @@ final class PhoneServerTests: XCTestCase {
 
         // Pair.
         server.beginPairing()
-        let code = try await log.first { if case .pairing(let p?) = $0 { p.code } else { nil } }
+        let code = try await log.first { e -> String? in if case .pairing(let p?) = e { return p.code }; return nil }
         var phone = TestPhone()
         var socket = Socket(port)
         let nonce = try await socket.next("hello")["n"] as? String ?? ""
@@ -79,7 +79,7 @@ final class PhoneServerTests: XCTestCase {
         _ = try await socket.next("layout")
         _ = try await socket.next("live")
         try await socket.command(#"{"k":"flash"}"#, 1, phone.session(server: nonce))
-        let first = try await log.first { if case .command(let c, let from) = $0 { (c, from) } else { nil } }
+        let first = try await log.first { e -> (RemoteCommand, UUID)? in if case .command(let c, let from) = e { return (c, from) }; return nil }
         XCTAssertEqual(first.0, .flash)
         XCTAssertEqual(first.1, id)
         socket.close()
@@ -93,7 +93,7 @@ final class PhoneServerTests: XCTestCase {
         server.publish(layout: RemoteLayout(generation: 1, bank: 0, banks: ["A"], layers: ["L"], cells: [[nil]], looks: [nil]), live: live(), beat: 0)
         _ = try await socket.next("layout")
         try await socket.command(#"{"k":"tap"}"#, 1, phone.session(server: again))
-        _ = try await log.first { if case .command(.tap, _) = $0 { true } else { nil } }
+        _ = try await log.first { e -> Bool? in if case .command(.tap, _) = e { return true }; return nil }
 
         // Removed: cut off at once, and not let back in.
         server.revoke(id)
@@ -115,9 +115,9 @@ final class PhoneServerTests: XCTestCase {
         await stranger.assertClosed()
 
         for bad in ["mac", "number", "command"] {
-            server.beginPairing()
             let before = log.all.count
-            let code = try await log.first(after: before - 1) { if case .pairing(let p?) = $0 { p.code } else { nil } }
+            server.beginPairing()
+            let code = try await log.first(after: before) { e -> String? in if case .pairing(let p?) = e { return p.code }; return nil }
             let phone = TestPhone(), socket = Socket(port)
             let nonce = try await socket.next("hello")["n"] as? String ?? ""
             var known = phone
@@ -141,7 +141,7 @@ final class PhoneServerTests: XCTestCase {
         _ = try await socket.next("hello")
         let before = log.all.count
         server.setEnabled(false)
-        _ = try await log.first(after: before) { if case .state(.off) = $0 { true } else { nil } }
+        _ = try await log.first(after: before) { e -> Bool? in if case .state(.off) = e { return true }; return nil }
         await socket.assertClosed()
     }
 
@@ -211,7 +211,9 @@ private final class EventLog: @unchecked Sendable {
         throw TimedOut()
     }
 
-    func port() async throws -> UInt16 { try await first { if case .state(.on(let port)) = $0 { port } else { nil } } }
+    func port() async throws -> UInt16 { 
+        try await first { e -> UInt16? in if case .state(.on(let port)) = e { return port }; return nil }
+    }
 }
 
 /// A browser's WebSocket.

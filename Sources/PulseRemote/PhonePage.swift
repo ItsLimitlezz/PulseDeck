@@ -69,6 +69,7 @@ struct PhonePage {
     @font-face{font-family:"Hanken Grotesk";src:url("/fonts/HankenGrotesk-SemiBold.ttf");font-weight:600}
     :root{--void:#0b0c0e;--surface:#141619;--raised:#1c1f23;--line:#262a2f;--strong:#666e77;--ink:#f4f5f6;--body:#c2c7cc;--muted:#949ba3;
       --cyan:#39e7ff;--magenta:#ff00b8;--danger:#ff7a70;--warning:#e8b04a;--gap:6px}
+    /* As on the Mac: magenta is what is happening (tempo, playing clips, flash), cyan is what you choose. */
     *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
     [hidden]{display:none!important}
     html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--void)}
@@ -81,16 +82,16 @@ struct PhonePage {
     button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
     header{display:grid;grid-template-columns:3fr 2fr;gap:8px}
     header button{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:68px;border-radius:10px;padding:8px 12px;text-align:left}
-    #tap{background:var(--cyan);color:var(--void);touch-action:none}
+    #tap{background:var(--magenta);color:var(--void);touch-action:none}
     .bpm{font-weight:600}.bpm b{font-size:28px;line-height:1;letter-spacing:-.02em}
     .row{display:flex;justify-content:space-between;align-items:center}
     #beat{display:flex;gap:4px}#beat i{width:10px;height:10px;border-radius:2px;background:var(--void);opacity:.22}#beat i.on{opacity:1}
-    #auto b{font-size:17px;font-weight:600}#auto[aria-pressed=true]{background:var(--magenta);color:var(--void)}
+    #auto b{font-size:17px;font-weight:600}#auto[aria-pressed=true]{background:var(--cyan);color:var(--void)}
     #lost{background:var(--warning);color:var(--void);border-radius:6px;padding:10px 12px;font-weight:600}
     body:not(.off) #lost,body.gated #lost{display:none}
     body.off header,body.off nav,body.off main,body.off footer{opacity:.35;pointer-events:none}
     nav,footer{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
-    nav button[aria-selected=true]{background:var(--ink);color:var(--void);font-weight:600}
+    nav button[aria-selected=true]{background:var(--cyan);color:var(--void);font-weight:600}
     main{flex:1;min-height:0;display:flex}
     section{flex:1;min-width:0;min-height:0}
     #clips{display:flex;flex-direction:column;gap:8px}
@@ -103,10 +104,10 @@ struct PhonePage {
     #grid button span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
     #grid .layer{background:var(--surface);color:var(--body);text-align:center}
     #grid .corner{display:flex;align-items:center;color:var(--muted);font-size:12px}
-    #grid .col{background:#3a0a2d;font-weight:600}#grid .col b{display:block;font-size:17px}
-    #grid .col.on{background:var(--magenta);color:var(--void)}
+    #grid .col{background:#0c2c33;font-weight:600}#grid .col b{display:block;font-size:17px}
+    #grid .col.on{background:var(--cyan);color:var(--void)}
     #grid .empty{background:var(--surface)}
-    #grid .clip.on{background:var(--cyan)!important;color:var(--void);font-weight:600}
+    #grid .clip.on{background:var(--magenta)!important;color:var(--void);font-weight:600}
     #looks,#fx{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none}
     p{color:var(--body);font-weight:400}
     #lookList{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -114,7 +115,7 @@ struct PhonePage {
     #lookList b{font-size:19px;font-weight:600;letter-spacing:-.01em}#lookList span{font-size:13px}
     #fx h2{font-size:17px;font-weight:600;margin:16px 0 8px}#fx h2:first-child{margin-top:0}
     .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-    .chips button{font-size:13px;padding:0 6px}.chips button.on{background:var(--magenta);color:var(--void);font-weight:600}
+    .chips button{font-size:13px;padding:0 6px}.chips button.on{background:var(--cyan);color:var(--void);font-weight:600}
     .bar{position:relative;height:48px;border-radius:6px;background:var(--raised);overflow:hidden;touch-action:pan-y;margin-bottom:6px}
     .bar div{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
     .bar .fill{background:var(--cyan);color:var(--void);clip-path:inset(0 100% 0 0)}
@@ -353,7 +354,7 @@ struct PhonePage {
       banks.hidden = layout.banks.length < 2;
       banks.replaceChildren(...layout.banks.map((name, i) => {
         const b = el("button", i === bank ? "on" : "", name);
-        b.setAttribute("aria-pressed", i === bank);
+        b.dataset.name = name; b.setAttribute("aria-pressed", i === bank);
         b.onclick = () => send({ k: "bank", g, b: i });
         return b;
       }));
@@ -410,7 +411,8 @@ struct PhonePage {
     function showLooks() {
       for (const [name, b] of lookButtons) {
         const c = layout ? layout.looks.indexOf(name) : -1;
-        b.lastChild.textContent = c < 0 ? "Not in this bank" : `In column ${c + 1}`;
+        const on = c >= 0 && live && live.play.includes(layout.bank * 8 + c);
+        b.lastChild.textContent = c < 0 ? "Not in this bank" : `${on ? "▶ Playing in" : "In"} column ${c + 1}`;
       }
     }
 
@@ -501,6 +503,8 @@ struct PhonePage {
         b.classList.toggle("on", on); if (!b.disabled) b.setAttribute("aria-pressed", on);
       }));
       columns.forEach((b, c) => b.classList.toggle("on", live.play.includes(first + c)));
+      [...$("banks").children].forEach((b, i) => { b.textContent = (live.play.some(p => p != null && p >> 3 === i) ? "▶ " : "") + b.dataset.name; });
+      showLooks();
       $("bpm").textContent = live.tempo ? live.bpm.toFixed(1) : "–";
       $("auto").setAttribute("aria-pressed", live.auto);
       $("autoText").textContent = !live.auto ? "Off" : live.next == null ? "On" : live.next === 1 ? "Next in 1 bar" : `Next in ${live.next} bars`;
