@@ -16,7 +16,7 @@ enum RoomTuning {
     static let midWeight = 0.3, topWeight = 0.15
     /// Constant delay of the averaged onsets in hops, subtracted from their time stamps.
     /// Calibrate with the "bias" column of the report (dry, no crowd): it should read ≈ 0 ms.
-    static let onsetDelayHops = 0.8
+    static let onsetDelayHops = 1.4
 
     // MARK: Tempo tracker
     /// Agreeing estimates in a row that a tempo jump needs (line input: 3).
@@ -34,6 +34,11 @@ enum RoomTuning {
     /// Kicks inside `kickWindow` seconds that start the music.
     static let kicksToStart = 3
     static let kickWindow = 2.6
+    /// Tempo confidence that starts the music when echo blurs the kicks below `kickFlux`.
+    /// Simulated crowds stay under 0.7; house and techno reach 1.0 even at RT60 2.2 s.
+    static let rhythmToStart = 0.8
+    /// A kick this far below the music's own bass level (dB) is a thump in the crowd.
+    static let kickUnderMusicDb = 10.0
     /// How far above the ambience (dB) a kick must be to start the music, and to end a quiet moment.
     static let kickOverDb = 5.0, resumeKickOverDb = 9.0
     /// Sustained bass / mids above the ambience (dB) that count as music, and for how long (s).

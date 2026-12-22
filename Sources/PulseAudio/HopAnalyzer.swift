@@ -47,6 +47,8 @@ public final class HopAnalyzer: @unchecked Sendable {
     private var roomOnset: RoomOnsetDetector
     private(set) var ambience = RoomAmbience()
     private(set) var mic = MicLevel()
+    /// Listens for a steady rhythm while the ambience says "stopped".
+    private var rhythm: TempoTracker
     private var gained = [Float](repeating: 0, count: HopAnalyzer.hopSize)
 
     private var kick: Float = 0
@@ -63,6 +65,8 @@ public final class HopAnalyzer: @unchecked Sendable {
         onset = OnsetDetector(sampleRate: sampleRate)
         spectral = SpectralAnalyzer(sampleRate: sampleRate)
         roomOnset = RoomOnsetDetector(sampleRate: sampleRate)
+        rhythm = TempoTracker(bpmRange: bpmRange)
+        rhythm.setRoomProfile(true)
     }
 
     /// Changes the sample rate (redesigns filters, keeps tempo state).
@@ -79,6 +83,7 @@ public final class HopAnalyzer: @unchecked Sendable {
         onset.reset()
         roomOnset = RoomOnsetDetector(sampleRate: sampleRate)
         ambience = RoomAmbience()
+        rhythm.reset()
         let gain = mic.gain
         mic = MicLevel()
         mic.gain = gain
@@ -116,7 +121,9 @@ public final class HopAnalyzer: @unchecked Sendable {
         case .external(let o):
             let current = activeClock(offset: 0)
             external.observe(o, current: current, frozen: tracker.isLocked)
-        case .bpmRange(let lo, let hi): tracker.setBPMRange(min(lo, hi)...max(lo, hi))
+        case .bpmRange(let lo, let hi):
+            tracker.setBPMRange(min(lo, hi)...max(lo, hi))
+            rhythm.setBPMRange(min(lo, hi)...max(lo, hi))
         case .latencyMs(let ms): tracker.setLatency(ms: ms)
         case .resetTempo: tracker.reset(); sections.reset(); grooveConfidence = 0
         case .sections(let hold, let sens):
@@ -244,20 +251,25 @@ public final class HopAnalyzer: @unchecked Sendable {
         let endTime = startTime + dt
         updateExternal(now: endTime)
         let o = roomOnset.process(hop, seconds: dt)
-        let wasKnown = ambience.isKnown
+        let wasKnown = ambience.isKnown, wasStopped = ambience.state == .stopped
+        let onsetTime = startTime - RoomTuning.onsetDelayHops * dt
+        if wasStopped { rhythm.addOnset(o.onset, kick: o.lowOnset, at: onsetTime) }
         let started = ambience.process(lowHop: roomOnset.low.energy, midHop: roomOnset.mid.energy, fullHop: roomOnset.full,
-                                       lowFlux: o.lowOnset, time: startTime, seconds: dt, floor: mic.musicFloor)
+                                       lowFlux: o.lowOnset, time: startTime, seconds: dt, floor: mic.musicFloor,
+                                       rhythm: wasStopped ? rhythm.confidence : 0)
         // What the tracker heard in between was the crowd. (Without a known ambience it may
         // have been this song: PulseDeck was started in the middle of it. Keep that.)
-        if started, wasKnown { tracker.forgetOnsets() }
+        if started, wasKnown {
+            if rhythm.confidence > RoomTuning.rhythmToStart { tracker.takeOnsets(from: rhythm) } else { tracker.forgetOnsets() }
+        }
+        if wasStopped, ambience.state != .stopped { rhythm.reset() }
         let known = ambience.isKnown
         let playing = ambience.state == .playing
         let stopped = ambience.state == .stopped
         let listening = playing || !known
         mic.process(hop, fullPower: roomOnset.full, playing: ambience.isGroove, time: endTime, seconds: dt)
 
-        tracker.addOnset(listening ? o.onset : 0, kick: listening ? o.lowOnset : 0,
-                         at: startTime - RoomTuning.onsetDelayHops * dt)
+        tracker.addOnset(listening ? o.onset : 0, kick: listening ? o.lowOnset : 0, at: onsetTime)
 
         if listening {
             let g = mic.linear

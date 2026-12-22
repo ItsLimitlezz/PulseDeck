@@ -93,7 +93,8 @@ struct RoomOnsetDetector: Sendable {
 ///
 /// A room is never silent, so "stopped" means "back at the learned ambience":
 /// - **stopped**: no music. The ambience (kick band, mids, full band) is learned here.
-/// - **playing**: kicks, bass or a level clearly above the ambience.
+/// - **playing**: kicks, bass or a level clearly above the ambience, or a steady rhythm
+///   (in a very echoey room the kicks are too blurred to count one by one).
 /// - **quiet**: back at the ambience for a moment (a gap before a drop, or the
 ///   end). A kick or bass returns to `playing` at once; a cheer does not. After
 ///   `stopAfterQuiet` it becomes `stopped`.
@@ -142,10 +143,11 @@ struct RoomAmbience: Sendable {
     var isGroove: Bool { state == .playing && kicklessFor < 1 }
 
     /// Feeds one hop: mean squares per band before gain, and the kick-band onset.
-    /// `floor`: mean square below which nothing counts as music.
+    /// `floor`: mean square below which nothing counts as music. `rhythm`: tempo confidence of what was heard
+    /// since the last stop.
     /// Returns true when music starts after a stop.
     mutating func process(lowHop: Double, midHop: Double, fullHop: Double, lowFlux: Double,
-                          time: Double, seconds dt: Double, floor: Double) -> Bool {
+                          time: Double, seconds dt: Double, floor: Double, rhythm: Double = 0) -> Bool {
         average(lowHop, midHop, fullHop, seconds: dt)
         let audible = pFull > floor
 
@@ -178,6 +180,14 @@ struct RoomAmbience: Sendable {
                 midRef = pMid
                 return true
             }
+            if audible, rhythm > RoomTuning.rhythmToStart {
+                // The music itself was being learned as the ambience, so there is none to compare with.
+                isKnown = false
+                play()
+                lowRef = pLow
+                midRef = pMid
+                return true
+            }
             if recentKicks >= 2 { learnedFor = 0 } else { learn(dt, risingAllowed: !bass && !loudMid) }
 
         case .playing:
@@ -185,7 +195,7 @@ struct RoomAmbience: Sendable {
             let decay = recentKicks > 0 ? exp(-dt / 30) : 1
             lowRef = max(pLow, lowRef * decay)
             midRef = max(pMid, midRef * decay)
-            kicklessFor = kick || pLow > 0.25 * lowRef ? 0 : kicklessFor + dt
+            kicklessFor = (kick && lowHop > lowRef * RoomTuning.power(-RoomTuning.kickUnderMusicDb)) || pLow > 0.25 * lowRef ? 0 : kicklessFor + dt
             if isKnown { followDown(dt) }
 
             let near = !audible || (isKnown && pLow < low * RoomTuning.power(RoomTuning.nearLowDb)

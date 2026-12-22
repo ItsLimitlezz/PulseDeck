@@ -379,8 +379,11 @@ public struct TempoTracker: Sendable {
         rebase(bpm: 0.75 * bpm + 0.25 * e.bpm, at: now)
         // Phase error measured on the finer of our grid and the raw estimate's
         // grid (they differ after ×2 / ÷2), wrapped to ±0.5 of that grid.
+        // From our beat nearest `now`, not from beat 0: over thousands of beats the
+        // smallest difference between the two periods adds up to a random phase.
         let pf = min(period, rawPeriod)
-        var err = (e.beatTime - t0) / pf
+        let anchor = t0 + ((now - t0) / period).rounded() * period
+        var err = (e.beatTime - anchor) / pf
         err -= err.rounded()
         t0 += 0.35 * err * pf
     }
@@ -486,6 +489,14 @@ public struct TempoTracker: Sendable {
     /// resumed PLL isn't fed breakdown / build-up material). Estimates restart
     /// once `minDataSeconds` of new data exist.
     public mutating func forgetOnsets() { clearData() }
+
+    /// Continues with the onsets another tracker collected, so the next estimate doesn't have to wait for new ones.
+    mutating func takeOnsets(from other: TempoTracker) {
+        clearData()
+        times = other.times
+        values = other.values
+        kicks = other.kicks
+    }
 
     /// Makes beat index `index` (of the current clock) the downbeat.
     public mutating func setDownbeat(beatIndex index: Int) { barOffset = index }

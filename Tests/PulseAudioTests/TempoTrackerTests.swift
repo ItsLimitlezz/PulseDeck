@@ -107,6 +107,24 @@ final class TempoTrackerTests: XCTestCase {
         XCTAssertGreaterThan(tracker.confidence, 0.3)
     }
 
+    /// Beat 0 hours ago must not disturb the phase (rounding used to grow with every beat).
+    func testPhaseHoldsAfterHoursOfBeats() {
+        let env = OnsetEnvelope(bpm: 126, seed: 5)
+        var tracker = TempoTracker()
+        let period = 60.0 / 126, start = env.times[0]
+        // Took over three hours into the set, half a beat off.
+        let beats = 22_680.0
+        tracker.adopt(BeatClock(bpm: 126, t0: start - (beats + 0.5) * period, offset: 0, barOffset: 0), at: start)
+        env.feed(&tracker)
+        var fresh = TempoTracker()
+        env.feed(&fresh)
+        let t = env.times.last!
+        XCTAssertEqual(tracker.bpm, 126, accuracy: 0.1)
+        let difference = tracker.beat(at: t) - fresh.beat(at: t)
+        XCTAssertEqual(difference, difference.rounded(), accuracy: 0.02, "same phase as a tracker that just started")
+        XCTAssertGreaterThan(tracker.beat(at: t), beats, "the beat count carries on")
+    }
+
     func testNoTempoFromNoise() {
         var rng = SplitMix64(state: 9)
         var tracker = TempoTracker()

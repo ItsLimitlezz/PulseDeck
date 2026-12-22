@@ -21,6 +21,16 @@ final class RoomListenerTests: XCTestCase {
         }
     }
 
+    /// Kicks blurred by a big, hard room: only the rhythm shows that music plays.
+    func testVeryEchoeyRooms() {
+        for track in [RoomTrack.house, .techno] {
+            for (rt, seed) in [(1.5, 3), (2.2, 3)] as [(Double, UInt64)] {
+                let c = RoomCondition(track: track, rt60: rt, snr: 5, seed: seed)
+                XCTAssertGreaterThan(RoomRun.score(c, analyzer: RoomRun.analyzer(c, room: true)).good, 0.9, "\(track) RT60 \(rt)")
+            }
+        }
+    }
+
     func testQuietAndClippedInputStillTracks() {
         for c in [RoomCondition(levelDb: -50), RoomCondition(overloadDb: 12)] {
             let s = RoomRun.score(c, analyzer: RoomRun.analyzer(c, room: true))
@@ -56,7 +66,7 @@ final class RoomListenerTests: XCTestCase {
     }
 
     func testCrowdAloneIsNotMusic() {
-        for seed: UInt64 in [1, 2, 3] {
+        for seed: UInt64 in [1, 2, 3, 5, 9] {
             let crowd = Room.smallMic(Room.crowd(seconds: 30, seed: seed)).map { $0 * 0.03 }
             var on = 0
             RoomRun.frames(crowd, analyzer: RoomRun.analyzer(RoomCondition(), room: true)) { f, _ in
@@ -83,7 +93,9 @@ final class RoomListenerTests: XCTestCase {
         XCTAssertEqual(early, 0, "false section in the groove")
         XCTAssertEqual(off, 0, "the breakdown counted as stopped")
         XCTAssertEqual(drops.count, 1, "drops: \(drops.sorted())")
-        XCTAssertEqual(drops.first ?? 0, RoomRun.start + 26 * bar, accuracy: 0.1)
+        // Echo hides the first kick after the build-up, so the drop may be called on the second one.
+        XCTAssertGreaterThan(drops.first ?? 0, RoomRun.start + 26 * bar - 0.1)
+        XCTAssertLessThan(drops.first ?? .infinity, RoomRun.start + 26 * bar + synth.period + 0.1)
     }
 
     // MARK: Gain

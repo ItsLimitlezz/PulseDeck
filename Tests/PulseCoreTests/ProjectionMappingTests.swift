@@ -344,7 +344,7 @@ final class ProjectionMappingTests: XCTestCase {
     func testVenueLayoutsCarryTheMappingButNotTheLayers() throws {
         var s = Show.makeDefault()
         s.screens[0].projection = mapped(s)
-        let v = VenueLayout(name: "Club", show: s)
+        let v = VenueLayout(name: "Club", show: s, savedAt: Date(timeIntervalSince1970: 1_000))   // files keep whole seconds
         let saved = try XCTUnwrap(v.screens[0].projection)
         XCTAssertEqual(saved.surfaces[1].source, .output)
         XCTAssertTrue(saved.surfaces.allSatisfy(\.layerIDs.isEmpty))

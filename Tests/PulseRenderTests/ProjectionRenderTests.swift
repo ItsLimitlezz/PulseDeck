@@ -386,6 +386,7 @@ final class ProjectionRenderTests: XCTestCase {
         a.corners = PinQuad.full.map { CGPoint(x: $0.x * 0.5, y: $0.y) }
         b.corners = PinQuad.full.map { CGPoint(x: 0.5 + $0.x * 0.5, y: $0.y) }
         s.screens[0].projection?.surfaces = [a, b]
+        s.dynamics.enabled = false                      // no music in this test: don't fade to black
         let out = try render(core, s).bitmap
         XCTAssertTrue((0..<9).contains { out.rgb(10 + $0 * 16, 90).max()! > 20 })
         XCTAssertTrue((0..<9).allSatisfy { out.rgb(170 + $0 * 16, 90) == [0, 0, 0] })

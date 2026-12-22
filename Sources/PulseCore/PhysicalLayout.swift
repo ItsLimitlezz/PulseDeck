@@ -156,6 +156,24 @@ public enum RealWorldLayout {
 
     /// nil when no screen has a size.
     public static func arrange(_ items: [Item], stage: StageSettings, maxSide: Int = StageSettings.maxSide) -> Result? {
+        // Real sizes can change which screens are next to each other, and with that which gaps apply. Repeat until it
+        // settles, so that running it again changes nothing.
+        guard var result = pass(items, stage: stage, maxSide: maxSide) else { return nil }
+        var items = items
+        for _ in 0..<8 {
+            for i in items.indices { items[i].region = result.regions[items[i].id] ?? items[i].region }
+            guard let next = pass(items, stage: stage, maxSide: maxSide) else { break }
+            let settled = next.regions.allSatisfy { id, r in
+                guard let o = result.regions[id] else { return false }
+                return max(abs(r.x - o.x), abs(r.y - o.y), abs(r.width - o.width), abs(r.height - o.height)) < 1e-3
+            }
+            if settled { break }
+            result = next
+        }
+        return result
+    }
+
+    private static func pass(_ items: [Item], stage: StageSettings, maxSide: Int) -> Result? {
         let known = items.compactMap { i in i.size.flatMap { $0.isValid ? (i, $0) : nil } }
         guard !known.isEmpty else { return nil }
         let mmPerPixel = known.map { ($1.widthMM / Double(max($0.pixelWidth, 1)) + $1.heightMM / Double(max($0.pixelHeight, 1))) / 2 }

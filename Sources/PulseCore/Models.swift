@@ -723,12 +723,13 @@ public enum WallLayout {
         return (Int(w.rounded()), Int(h.rounded()))
     }
 
+    // Whole pixels, so every display of the wall shows the canvas pixel for pixel and the last one ends at its edge.
     public static func bezelPixelsX(tileWidth: Int, wall: WallSettings) -> Double {
-        Double(wall.bezelMM) / Double(max(wall.panelWidthMM, 1)) * Double(tileWidth)
+        (Double(wall.bezelMM) / Double(max(wall.panelWidthMM, 1)) * Double(tileWidth)).rounded()
     }
 
     public static func bezelPixelsY(tileHeight: Int, wall: WallSettings) -> Double {
-        Double(wall.bezelMM) / Double(max(wall.panelHeightMM, 1)) * Double(tileHeight)
+        (Double(wall.bezelMM) / Double(max(wall.panelHeightMM, 1)) * Double(tileHeight)).rounded()
     }
 
     /// Normalized (0...1, top-left origin) rect of tile (column, row) inside the canvas.
