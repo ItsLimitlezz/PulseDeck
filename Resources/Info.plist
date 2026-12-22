@@ -2,48 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>ATSApplicationFontsPath</key>
+	<string>Fonts</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>PulseDeck</string>
-	<key>CFBundleExecutable</key>
-	<string>PulseDeck</string>
-	<key>CFBundleIconFile</key>
-	<string>AppIcon</string>
-	<key>CFBundleIdentifier</key>
-	<string>com.pulsedeck.app</string>
-	<key>CFBundleInfoDictionaryVersion</key>
-	<string>6.0</string>
-	<key>CFBundleName</key>
-	<string>PulseDeck</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>1.1</string>
-	<key>CFBundleVersion</key>
-	<string>2</string>
-	<key>ATSApplicationFontsPath</key>
-	<string>Fonts</string>
-	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 LIMITLEZZ. GNU GPL v3 or later.</string>
-	<key>LSApplicationCategoryType</key>
-	<string>public.app-category.entertainment</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>14.2</string>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSSupportsAutomaticGraphicsSwitching</key>
-	<false/>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
-	<key>NSAudioCaptureUsageDescription</key>
-	<string>PulseDeck listens to the audio your Mac is playing (for example Spotify) to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>PulseDeck listens to the music in the room through your microphone, or to an audio input you choose (an interface, BlackHole or Loopback), to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>PulseDeck uses your local network to connect phones you pair and to follow the beat of DJ players (PRO DJ LINK).</string>
-	<key>NSScreenCaptureUsageDescription</key>
-	<string>PulseDeck uses ScreenCaptureKit only to capture system or Spotify audio when the app-audio tap is unavailable. Video frames are discarded.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -57,17 +21,53 @@
 			</array>
 		</dict>
 	</array>
+	<key>CFBundleExecutable</key>
+	<string>PulseDeck</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.pulsedeck.app</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>PulseDeck</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.0</string>
+	<key>CFBundleVersion</key>
+	<string>3</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.entertainment</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.2</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>PulseDeck listens to the audio your Mac is playing (for example Spotify) to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 LIMITLEZZ. GNU GPL v3 or later.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>PulseDeck uses your local network to connect phones you pair and to follow the beat of DJ players (PRO DJ LINK).</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PulseDeck listens to the music in the room through your microphone, or to an audio input you choose (an interface, BlackHole or Loopback), to detect the tempo and drive the visuals. Nothing is recorded or saved.</string>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>PulseDeck uses ScreenCaptureKit only to capture system or Spotify audio when the app-audio tap is unavailable. Video frames are discarded.</string>
+	<key>NSSupportsAutomaticGraphicsSwitching</key>
+	<false/>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
-			<key>UTTypeIdentifier</key>
-			<string>com.pulsedeck.show</string>
-			<key>UTTypeDescription</key>
-			<string>PulseDeck Show</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.json</string>
 			</array>
+			<key>UTTypeDescription</key>
+			<string>PulseDeck Show</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.pulsedeck.show</string>
 			<key>UTTypeTagSpecification</key>
 			<dict>
 				<key>public.filename-extension</key>
