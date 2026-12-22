@@ -44,7 +44,7 @@ struct PhonePanel: View {
         switch phone.state {
         case .off: EmptyView()
         case .starting: StatusText(text: "Starting", color: Theme.amber, onBlock: true)
-        case .on: StatusText(text: connected == 0 ? "Ready" : "\(connected) connected", color: Theme.green, onBlock: true)
+        case .on: StatusText(text: connected == 0 ? "Ready" : "\(connected) connected", color: connected == 0 ? Theme.green : Theme.hot, onBlock: true)
         case .failed: StatusText(text: "Not running", color: Theme.red, onBlock: true)
         }
     }
