@@ -25,6 +25,9 @@ final class GPUContext: @unchecked Sendable {
     /// Alpha-blended (preview overlay only).
     let outlinePipeline: MTLRenderPipelineState
     let testPatternPipeline: MTLRenderPipelineState
+    /// Projection mapping (alpha-blended): warped surfaces and alignment lines.
+    let surfacePipeline: MTLRenderPipelineState
+    let aidPipeline: MTLRenderPipelineState
     let textureCache: CVMetalTextureCache
 
     init() throws {
@@ -48,7 +51,7 @@ final class GPUContext: @unchecked Sendable {
         }
 
         // Build every pipeline in parallel (each is a backend compile).
-        struct Spec { let fragment: String; let formats: [MTLPixelFormat]; var blended = false }
+        struct Spec { let fragment: String; let formats: [MTLPixelFormat]; var blended = false; var vertex = "fullscreen_vertex" }
         let single = [GPUContext.pixelFormat]
         var specs = GeneratorKind.allCases.map { Spec(fragment: "\($0.rawValue)_frag", formats: single) }
         specs.append(Spec(fragment: "media_frag", formats: single))
@@ -60,10 +63,9 @@ final class GPUContext: @unchecked Sendable {
         specs.append(Spec(fragment: "bloom_down_frag", formats: single))
         specs.append(Spec(fragment: "bloom_blur_frag", formats: single))
         specs.append(Spec(fragment: "test_pattern_frag", formats: single))
+        specs.append(Spec(fragment: "surface_frag", formats: single, blended: true, vertex: "surface_vertex"))
+        specs.append(Spec(fragment: "aid_frag", formats: single, blended: true, vertex: "aid_vertex"))
 
-        guard let vertex = library.makeFunction(name: "fullscreen_vertex") else {
-            throw RenderEngineError.pipeline(function: "fullscreen_vertex", message: "function not found")
-        }
         final class Results: @unchecked Sendable {
             // Guarded by `lock`; written once per index from concurrentPerform.
             let lock = UnfairLock()
@@ -76,7 +78,7 @@ final class GPUContext: @unchecked Sendable {
         DispatchQueue.concurrentPerform(iterations: specsCopy.count) { i in
             let spec = specsCopy[i]
             let result: Result<MTLRenderPipelineState, RenderEngineError>
-            if let fragment = lib.makeFunction(name: spec.fragment) {
+            if let vertex = lib.makeFunction(name: spec.vertex), let fragment = lib.makeFunction(name: spec.fragment) {
                 let desc = MTLRenderPipelineDescriptor()
                 desc.label = spec.fragment
                 desc.vertexFunction = vertex
@@ -121,6 +123,8 @@ final class GPUContext: @unchecked Sendable {
         bloomDownPipeline = states[g + 6]
         bloomBlurPipeline = states[g + 7]
         testPatternPipeline = states[g + 8]
+        surfacePipeline = states[g + 9]
+        aidPipeline = states[g + 10]
 
         var cache: CVMetalTextureCache?
         CVMetalTextureCacheCreate(kCFAllocatorDefault, nil, device, nil, &cache)

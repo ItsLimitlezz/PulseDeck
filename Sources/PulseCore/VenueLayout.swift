@@ -16,6 +16,9 @@ public struct VenueLayout: Codable, Sendable, Equatable, Identifiable {
         self.savedAt = savedAt
         stage = show.stage
         screens = show.screens
+        // Which layers a surface shows belongs to the show. An empty mapping says "none here", unlike a layout from
+        // before projection mapping, which says nothing.
+        for i in screens.indices { screens[i].projection = screens[i].projection?.withoutLayerChoices ?? ProjectionMapping() }
     }
 
     /// Tolerant decoding, like show files.
@@ -46,6 +49,20 @@ extension ScreenConfig {
         wall = s.wall
         physicalSize = s.physicalSize
         stageRegion = s.stageRegion
+        if let p = s.projection { projection = p.surfaces.isEmpty ? nil : p.keepingLayerChoices(of: projection) }
+    }
+}
+
+extension ProjectionMapping {
+    /// This mapping with the layers `old` had chosen for the same surfaces.
+    func keepingLayerChoices(of old: ProjectionMapping?) -> ProjectionMapping {
+        var m = withoutLayerChoices
+        for i in m.surfaces.indices {
+            guard let s = old?.surfaces.first(where: { $0.id == m.surfaces[i].id }) else { continue }
+            m.surfaces[i].layerIDs = s.layerIDs
+            if s.source == .layers { m.surfaces[i].source = .layers }
+        }
+        return m
     }
 }
 
@@ -128,6 +145,7 @@ extension VenueLayout {
                 if out.screens.contains(where: { $0.id == new.id }) { new.id = UUID() }
                 new.fullscreen = false
                 new.layerMask = ScreenConfig(name: "", width: 16, height: 16).layerMask
+                new.projection = saved.projection.flatMap { $0.surfaces.isEmpty ? nil : $0.withoutLayerChoices }
                 ids[saved.id] = new.id
                 out.screens.append(new)
                 touched.append((out.screens.count - 1, nil))

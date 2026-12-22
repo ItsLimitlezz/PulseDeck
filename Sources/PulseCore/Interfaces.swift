@@ -95,6 +95,9 @@ public protocol RenderEngineProtocol: AnyObject {
     /// Outputs that show the identification test pattern instead of the show (blackout still wins).
     func setTestPattern(_ state: TestPatternState)
 
+    /// Alignment aids for projection mapping, nil = none (blackout still wins).
+    func setMappingAlignment(_ state: MappingAlignment?)
+
     var stats: RenderStats { get }
 
     /// Events from output windows (Esc, close, display changes). Delivered on the main actor.
@@ -103,6 +106,10 @@ public protocol RenderEngineProtocol: AnyObject {
     /// Last rendered content frame of a screen (pre-rotation; whole canvas for
     /// walls), for diagnostics/tests. nil if not rendered yet.
     func snapshot(screenID: UUID) -> CGImage?
+}
+
+extension RenderEngineProtocol {
+    public func setMappingAlignment(_ state: MappingAlignment?) {}
 }
 
 // MARK: - Displays
