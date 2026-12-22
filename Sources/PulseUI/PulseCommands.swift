@@ -51,11 +51,12 @@ public struct PulseCommands: Commands {
             Divider()
             Menu("Trigger Column") {
                 ForEach(0..<Show.columnCount, id: \.self) { c in
-                    Button("Column \(c + 1)  (\(c + 1))") { model.triggerColumn(c) }
+                    Button("Column \(c + 1)  (\(c + 1))") { model.triggerColumn(bank: model.show.visibleBank, slot: c) }
                 }
             }
+            BankMenu(model: model)
             Button("Clear All Layers") {
-                for i in 0..<Show.layerCount { model.clearLayer(i) }
+                for i in model.show.layers.indices { model.clearLayer(i) }
             }
             .keyboardShortcut(.delete, modifiers: [.command, .shift])
             Divider()
@@ -78,6 +79,36 @@ public struct PulseCommands: Commands {
             Menu("Add Output") {
                 ForEach(ResolutionPreset.all) { p in Button(p.name) { model.addScreen(preset: p); model.rightTab = .screens } }
             }
+        }
+    }
+}
+
+/// Bank and layer items. A view of its own, so it follows the show's banks.
+private struct BankMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        let show = model.show
+        Menu("Bank") {
+            ForEach(Array(show.banks.enumerated()), id: \.element.id) { i, bank in
+                let title = (i == show.visibleBank ? "✓ " : "") + bank.name
+                if i < 9 {
+                    Button(title) { model.showBank(i) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+                } else {
+                    Button(title) { model.showBank(i) }
+                }
+            }
+            Divider()
+            Button("Next Bank") { model.stepBank(1) }.keyboardShortcut("]", modifiers: .command)
+            Button("Previous Bank") { model.stepBank(-1) }.keyboardShortcut("[", modifiers: .command)
+            Divider()
+            Button("Add Bank") { model.addBank() }.disabled(show.banks.count >= Show.maxBankCount)
+            Button("Rename Bank…") { model.promptRenameBank(show.visibleBank) }
+            Button("Delete Bank…") { model.confirmRemoveBank(show.visibleBank) }.disabled(show.banks.count < 2)
+        }
+        Menu("Layers") {
+            Button("Add Layer") { model.addLayer() }.disabled(!model.canAddLayer)
+            Button("Remove Selected Layer…") { model.confirmRemoveLayer(model.selectedLayer) }.disabled(!model.canRemoveLayer)
         }
     }
 }

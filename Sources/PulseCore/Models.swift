@@ -402,7 +402,7 @@ public struct Layer: Codable, Sendable, Equatable, Identifiable {
     /// Auto-advance every N bars (0 = off; 1, 2, 4, 8, 16).
     public var autoAdvanceBars: Int = 0
     public var advanceMode: AdvanceMode = .next
-    /// Exactly `Show.columnCount` cells.
+    /// One cell per column of every bank (`Show.totalColumns`, see Banks.swift).
     public var cells: [Clip?]
     /// The column the user (or autopilot) triggered; nil = layer clear.
     public var activeColumn: Int? = nil
@@ -640,7 +640,7 @@ public struct ScreenConfig: Codable, Sendable, Equatable, Identifiable {
     public var panX: Float = 0
     public var panY: Float = 0
     public var zoom: Float = 1
-    /// Which layers this screen shows (Show.layerCount entries).
+    /// Which layers this screen shows (one entry per layer; missing = shown).
     public var layerMask: [Bool] = Array(repeating: true, count: Show.layerCount)
     public var led: LEDWallSettings = LEDWallSettings()
     public var wall: WallSettings = WallSettings()
@@ -849,6 +849,21 @@ public enum AutoOrder: String, Codable, CaseIterable, Sendable, Identifiable {
     }
 }
 
+/// Which banks Auto VJ picks from.
+public enum AutoBankMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// The bank a clip was last triggered from. Looking at another bank changes nothing.
+    case playing
+    /// Every bank.
+    case all
+    public var id: String { rawValue }
+    public var displayName: String {
+        switch self {
+        case .playing: "Playing bank"
+        case .all: "All banks"
+        }
+    }
+}
+
 /// Auto VJ ("autopilot"): rotates through the clips, layers and FX the user
 /// pre-selected, locked to bars and drops. Driven by AppModel on bar lines.
 public struct AutopilotSettings: Codable, Sendable, Equatable {
@@ -860,7 +875,8 @@ public struct AutopilotSettings: Codable, Sendable, Equatable {
 
     // Clips
     public var clipMode: AutoClipMode = .columns
-    /// Columns Auto VJ may trigger (`Show.columnCount` entries).
+    public var bankMode: AutoBankMode = .playing
+    /// Columns Auto VJ may trigger (one entry per column of every bank).
     public var columnPool: [Bool] = Array(repeating: true, count: Show.columnCount)
     /// Cells Auto VJ may use in `.mixLayers` mode: [layer][column].
     public var cellPool: [[Bool]] = Array(repeating: Array(repeating: true, count: Show.columnCount), count: Show.layerCount)
@@ -897,6 +913,7 @@ public struct AutopilotSettings: Codable, Sendable, Equatable {
         changeColumns = try c.decodeIfPresent(Bool.self, forKey: .changeColumns) ?? d.changeColumns
         changeFX = try c.decodeIfPresent(Bool.self, forKey: .changeFX) ?? d.changeFX
         clipMode = try c.decodeIfPresent(AutoClipMode.self, forKey: .clipMode) ?? d.clipMode
+        bankMode = try c.decodeIfPresent(AutoBankMode.self, forKey: .bankMode) ?? d.bankMode
         columnPool = try c.decodeIfPresent([Bool].self, forKey: .columnPool) ?? d.columnPool
         cellPool = try c.decodeIfPresent([[Bool]].self, forKey: .cellPool) ?? d.cellPool
         order = try c.decodeIfPresent(AutoOrder.self, forKey: .order) ?? d.order
@@ -910,19 +927,19 @@ public struct AutopilotSettings: Codable, Sendable, Equatable {
         changeOnDrop = try c.decodeIfPresent(Bool.self, forKey: .changeOnDrop) ?? d.changeOnDrop
     }
 
-    /// Repairs pool sizes.
-    public func normalized() -> AutopilotSettings {
+    /// Repairs pool sizes. New layers and columns start out in the pools.
+    public func normalized(layers: Int = Show.layerCount, columns: Int = Show.columnCount) -> AutopilotSettings {
         var a = self
         func fit(_ v: [Bool], _ n: Int) -> [Bool] {
             var v = v
             while v.count < n { v.append(true) }
             return Array(v.prefix(n))
         }
-        a.columnPool = fit(a.columnPool, Show.columnCount)
-        a.layerPool = fit(a.layerPool, Show.layerCount)
+        a.columnPool = fit(a.columnPool, columns)
+        a.layerPool = fit(a.layerPool, layers)
         var cp = a.cellPool
-        while cp.count < Show.layerCount { cp.append(Array(repeating: true, count: Show.columnCount)) }
-        a.cellPool = Array(cp.prefix(Show.layerCount)).map { fit($0, Show.columnCount) }
+        while cp.count < layers { cp.append(Array(repeating: true, count: columns)) }
+        a.cellPool = Array(cp.prefix(layers)).map { fit($0, columns) }
         return a
     }
 }
@@ -931,13 +948,22 @@ public struct AutopilotSettings: Codable, Sendable, Equatable {
 
 /// The complete, persisted state of a show (Codable JSON).
 public struct Show: Codable, Sendable, Equatable {
+    /// Layers a new show starts with, and the fewest it can have.
     public static let layerCount = 4
+    public static let maxLayerCount = 8
+    /// Columns per bank.
     public static let columnCount = 8
+    /// Most banks the UI lets you add (a file with more still loads in full).
+    public static let maxBankCount = 32
 
     public var version: Int = 1
     public var name: String = "Untitled Show"
-    /// Exactly `layerCount` layers. Index 0 is the BOTTOM layer; the last layer composites on top.
+    /// `layerCount`...`maxLayerCount` layers. Index 0 is the BOTTOM layer; the last layer composites on top.
     public var layers: [Layer]
+    /// Pages of `columnCount` columns; at least one (see Banks.swift).
+    public var banks: [Bank] = [Bank(name: "Bank 1")]
+    /// The bank the grid shows and keys 1–8 act on. Never affects what is playing.
+    public var visibleBank: Int = 0
     public var fx: FXSettings = FXSettings()
     public var screens: [ScreenConfig]
     public var audio: AudioSettings = AudioSettings()
@@ -945,7 +971,7 @@ public struct Show: Codable, Sendable, Equatable {
     public var autopilot: AutopilotSettings = AutopilotSettings()
     /// Shared Stage canvas that several screens map onto (spanning animations).
     public var stage: StageSettings = StageSettings()
-    /// Optional master-FX "scene" per column (`columnCount` entries). When the
+    /// Optional master-FX "scene" per column (one entry per column of every bank). When the
     /// user triggers a column that has one, the master FX switch to it (keeping
     /// brightness and blackout). Set by applying a Genre Look to a column.
     public var columnFX: [FXSettings?] = Array(repeating: nil, count: Show.columnCount)
@@ -965,6 +991,9 @@ public struct Show: Codable, Sendable, Equatable {
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? "Untitled Show"
         layers = try c.decodeIfPresent([Layer].self, forKey: .layers) ?? []
+        let savedBanks = try c.decodeIfPresent([Bank].self, forKey: .banks) ?? []
+        if !savedBanks.isEmpty { banks = savedBanks }   // none before banks existed: one bank
+        visibleBank = try c.decodeIfPresent(Int.self, forKey: .visibleBank) ?? 0
         fx = try c.decodeIfPresent(FXSettings.self, forKey: .fx) ?? FXSettings()
         screens = try c.decodeIfPresent([ScreenConfig].self, forKey: .screens) ?? []
         audio = try c.decodeIfPresent(AudioSettings.self, forKey: .audio) ?? AudioSettings()
@@ -997,26 +1026,34 @@ public struct Show: Codable, Sendable, Equatable {
     public func normalized() -> Show {
         var s = self
         while s.layers.count < Show.layerCount { s.layers.append(Layer(name: "Layer \(s.layers.count + 1)")) }
-        if s.layers.count > Show.layerCount { s.layers = Array(s.layers.prefix(Show.layerCount)) }
+        if s.layers.count > Show.maxLayerCount { s.layers = Array(s.layers.prefix(Show.maxLayerCount)) }
+        // Enough banks for every stored cell, so nothing is ever cut off.
+        let widest = s.layers.map(\.cells.count).max() ?? 0
+        while s.totalColumns < widest || s.banks.isEmpty { s.banks.append(Bank(name: "Bank \(s.banks.count + 1)")) }
+        let columns = s.totalColumns
+        s.visibleBank = min(max(s.visibleBank, 0), s.banks.count - 1)
+        // Playheads, decoders and the UI are keyed by these ids.
+        var seen = Set<UUID>()
+        for i in s.layers.indices where !seen.insert(s.layers[i].id).inserted { s.layers[i].id = UUID() }
+        for i in s.banks.indices where !seen.insert(s.banks[i].id).inserted { s.banks[i].id = UUID() }
         for i in s.layers.indices {
-            var cells = s.layers[i].cells
-            while cells.count < Show.columnCount { cells.append(nil) }
-            if cells.count > Show.columnCount { cells = Array(cells.prefix(Show.columnCount)) }
-            s.layers[i].cells = cells
-            if let a = s.layers[i].activeColumn, !(0..<Show.columnCount).contains(a) { s.layers[i].activeColumn = nil }
+            while s.layers[i].cells.count < columns { s.layers[i].cells.append(nil) }
+            if let a = s.layers[i].activeColumn, !(0..<columns).contains(a) { s.layers[i].activeColumn = nil }
         }
         func fit<T>(_ a: [T?]) -> [T?] {
             var a = a
-            while a.count < Show.columnCount { a.append(nil) }
-            return Array(a.prefix(Show.columnCount))
+            while a.count < columns { a.append(nil) }
+            return a.count == columns ? a : Array(a.prefix(columns))
         }
-        s.autopilot = s.autopilot.normalized()
+        func fitMask(_ mask: [Bool]) -> [Bool] {
+            Array((mask + Array(repeating: true, count: max(0, s.layers.count - mask.count))).prefix(s.layers.count))
+        }
+        s.autopilot = s.autopilot.normalized(layers: s.layers.count, columns: columns)
         s.columnFX = fit(s.columnFX)
         s.columnLooks = fit(s.columnLooks)
+        s.stage.layerMask = fitMask(s.stage.layerMask)
         for i in s.screens.indices {
-            var m = s.screens[i].layerMask
-            while m.count < Show.layerCount { m.append(true) }
-            s.screens[i].layerMask = Array(m.prefix(Show.layerCount))
+            s.screens[i].layerMask = fitMask(s.screens[i].layerMask)
             var w = s.screens[i].wall
             w.columns = max(1, w.columns); w.rows = max(1, w.rows)
             w.fitTiles()

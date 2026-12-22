@@ -35,7 +35,8 @@ private struct ClipInspector: View {
         Panel(clip.map { CellView.shortName($0) } ?? (ref == nil ? "Clip" : "Empty cell"), systemImage: "square.on.square",
               tone: ref == nil ? .plain : (live ? .hot : .accent)) {
             if let ref {
-                Text((live ? "Playing, layer " : "Layer ") + "\(ref.layer + 1), column \(ref.column + 1)")
+                Text((model.show.banks.count > 1 ? "\(model.show.banks[model.show.visibleBank].name), l" : "L")
+                     + "ayer \(ref.layer + 1), column \(ref.slot + 1)" + (live ? ", playing" : ""))
                     .font(Theme.label)
                     .foregroundStyle(Theme.onAccent)
                     .lineLimit(1)

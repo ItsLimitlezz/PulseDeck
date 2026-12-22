@@ -27,7 +27,7 @@ final class TextureRef: @unchecked Sendable {
 
 /// Identifies one decoder: one per clip cell (layer + clip id), shared by every screen.
 struct VideoKey: Hashable, Sendable {
-    var layer: Int
+    var layer: UUID
     var clip: UUID
 }
 
@@ -81,6 +81,9 @@ final class MediaManager: @unchecked Sendable {
         janitor?.cancel()
         for v in videos.values { v.shutdown() }
     }
+
+    /// Live decoders (tests, diagnostics). Bounded by what played recently, not by what the show stores.
+    var decoderCount: Int { lock.withLock { videos.count } }
 
     // MARK: Video
 

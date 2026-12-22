@@ -276,7 +276,7 @@ final class ScreenRenderer: @unchecked Sendable {
         guard let enc = cb.makeRenderCommandEncoder(descriptor: layerPass) else { return lastOutput }
         enc.label = "layers"
         let anySolo = show.layers.contains { $0.solo }
-        for (i, layer) in show.layers.enumerated() where i < Show.layerCount {
+        for (i, layer) in show.layers.enumerated() {
             if layer.bypass || (anySolo && !layer.solo) { continue }
             if i < screen.layerMask.count, !screen.layerMask[i] { continue }
             guard let column = Playback.effectiveColumn(layer: layer, layerIndex: i, bar: beat.barRel),
@@ -289,7 +289,7 @@ final class ScreenRenderer: @unchecked Sendable {
             let mod = Playback.modulation(layer.modSource, amount: modAmount, frame: frame, at: t)
             let opacity = max(0, min(1, layer.opacity)) * mod
             if opacity <= 0.001 { continue }
-            let play = playheads.resolve(layer: i, key: .init(serial: layer.triggerSerial, column: column, clip: clip.id), t: t)
+            let play = playheads.resolve(layer: layer.id, key: .init(serial: layer.triggerSerial, clip: clip.id), t: t)
             let blend = layer.blend.shaderIndex
             switch clip.content {
             case .generator(let kind):
@@ -305,7 +305,7 @@ final class ScreenRenderer: @unchecked Sendable {
                 let seed = clipSeed(clip.id)
                 let jump = clip.beatJumpBeats > 0
                     ? BeatJump(index: safeFloorInt(beat.beatRel / Double(clip.beatJumpBeats)), seed: seed) : nil
-                guard let tr = media.videoFrame(key: VideoKey(layer: i, clip: clip.id), ref: ref, hostTime: t,
+                guard let tr = media.videoFrame(key: VideoKey(layer: layer.id, clip: clip.id), ref: ref, hostTime: t,
                                                 generation: play.generation, speed: clip.speed, jump: jump) else { continue }
                 cb.addCompletedHandler { _ in withExtendedLifetime(tr) {} }
                 drawMedia(enc, texture: tr.texture, rotation: tr.rotation, clip: clip, screen: screen,

@@ -202,6 +202,7 @@ public enum Playback {
     /// The column a layer is effectively playing at bar position `bar`, taking
     /// auto-advance into account. Deterministic, so every screen and the UI agree.
     ///
+    /// - Only the eight columns of the bank the clip was triggered from take part.
     /// - Advances happen on bar lines: step = floor((floor(bar) − floor(triggerBar)) / N).
     /// - `.next` walks forward through non-empty cells; `.random` picks a seeded
     ///   random non-empty cell per step (avoiding an immediate repeat).
@@ -211,7 +212,7 @@ public enum Playback {
         }
         let n = layer.autoAdvanceBars
         guard n > 0 else { return start }
-        let filled = layer.cells.indices.filter { layer.cells[$0] != nil }
+        let filled = Bank.columns(Bank.index(ofColumn: start)).clamped(to: layer.cells.indices).filter { layer.cells[$0] != nil }
         guard filled.count > 1 else { return start }
         let elapsedBars = Int(bar.rounded(.down)) - Int(layer.triggerBar.rounded(.down))
         let step = max(0, elapsedBars / n)
@@ -229,6 +230,18 @@ public enum Playback {
             if idx == prev { idx = (idx + 1) % filled.count }
             return filled[idx]
         }
+    }
+
+    /// The same layer re-anchored at the clip it is on now, so it plays on seamlessly (same clip,
+    /// same advance bar lines) after its index, which seeds random advance, changes.
+    public static func rebased(layer: Layer, layerIndex: Int, bar: Double) -> Layer {
+        guard layer.autoAdvanceBars > 0, let now = effectiveColumn(layer: layer, layerIndex: layerIndex, bar: bar) else { return layer }
+        var l = layer
+        let n = l.autoAdvanceBars
+        let steps = max(0, (Int(bar.rounded(.down)) - Int(l.triggerBar.rounded(.down))) / n)
+        l.activeColumn = now
+        l.triggerBar += Double(steps * n)
+        return l
     }
 
     /// Opacity multiplier (0...1) from a layer's audio modulation at host time `t`.

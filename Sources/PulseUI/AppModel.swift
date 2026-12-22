@@ -4,7 +4,7 @@ import Observation
 import PulseCore
 import UniformTypeIdentifiers
 
-/// A cell in the clip grid. `layer` is the `Show.layers` index (0 = bottom).
+/// A cell in the clip grid. `layer` is the `Show.layers` index (0 = bottom); `column` counts across all banks.
 public struct CellRef: Hashable, Sendable {
     public var layer: Int
     public var column: Int
@@ -15,12 +15,13 @@ public struct CellRef: Hashable, Sendable {
 }
 
 public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
-    case fx, looks, autoVJ, screens, system
+    case fx, looks, library, autoVJ, screens, system
     public var id: String { rawValue }
     public var title: String {
         switch self {
         case .fx: "FX"
         case .looks: "Looks"
+        case .library: "Library"
         case .autoVJ: "Auto VJ"
         case .screens: "Screens"
         case .system: "Safety"
@@ -61,6 +62,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
             render.apply(show: show)
             if show.audio != oldValue.audio { audio.updateSettings(show.audio) }
             if show.screens.map(\.id) != oldValue.screens.map(\.id) { reconcilePreviewScreen() }
+            if show.visibleBank != oldValue.visibleBank || show.layers.count != oldValue.layers.count { reconcileSelection() }
             if show.autopilot != oldValue.autopilot { autoVJSettingsChanged(from: oldValue.autopilot) }
             refreshPlayState()
             scheduleAutosave()
@@ -110,6 +112,9 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     public var selectedStageScreenID: UUID?
     @ObservationIgnored private var previewBeforeStageEditor: UUID?
 
+    /// The media library (its own file, shared by every show).
+    public let library = MediaLibrary()
+
     /// 30 Hz meter state (separate observable).
     public let meter = MeterModel()
     /// Bar-rate playback state (separate observable).
@@ -122,6 +127,8 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     @ObservationIgnored public var autosaveDelay: Duration = .seconds(1)
     @ObservationIgnored public var autosaveEnabled = true
     @ObservationIgnored private var autosaveTask: Task<Void, Never>?
+    /// Encodes and writes autosaves in order, off the main actor (big shows take a while to encode).
+    @ObservationIgnored private let autosaveQueue = DispatchQueue(label: "PulseUI.autosave", qos: .utility)
     /// Set when `bootstrap()` had to move away an unreadable autosave.
     public private(set) var autosaveRecoveryNote: String?
 
@@ -139,6 +146,10 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     @ObservationIgnored var autoBypassOriginal: [Int: Bool] = [:]
     @ObservationIgnored var autoVJTriggering = false
     @ObservationIgnored var lastAutoClipColumn: Int?
+    /// Bank of the last trigger that put a clip on screen (see `playingBank`).
+    var lastTriggeredBank: Int?
+    /// Clip on PulseDeck's own clipboard.
+    public internal(set) var copiedClip: Clip?
     /// Bars until the next Auto VJ clip change (nil when off). Changes once per bar.
     public internal(set) var autoVJBarsToNextChange: Int?
     /// Pool editing on the grid (while the Auto VJ tab is showing).
@@ -149,6 +160,10 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     @ObservationIgnored private var previewView: NSView?
     /// Optional random source (tests may make it deterministic).
     @ObservationIgnored public var randomIndex: (Int) -> Int = { Int.random(in: 0..<max($0, 1)) }
+
+    /// Dialogs: (title, details, button) → confirmed, and (title, current text) → new text. Replaced in tests.
+    @ObservationIgnored public var confirm: @MainActor (String, String, String) -> Bool = { AppModel.runConfirm(title: $0, info: $1, button: $2) }
+    @ObservationIgnored public var promptText: @MainActor (String, String) -> String? = { AppModel.runPrompt(title: $0, value: $1) }
 
     public static var defaultAutosaveURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -191,6 +206,8 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         reconcilePreviewScreen()
         render.setPreviewScreen(previewScreenID)
 
+        library.open(autosaveURL.deletingLastPathComponent().appendingPathComponent("MediaLibrary.json"))
+
         if show.audio.autoStart { startAudio() }
         installKeyboardMonitor()
         installObservers()
@@ -206,6 +223,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         for o in observers { NotificationCenter.default.removeObserver(o) }
         observers.removeAll()
         autosaveNow()
+        library.saveNow()
     }
 
     // MARK: - Triggering
@@ -217,15 +235,17 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
 
     /// Triggers one cell. An empty cell clears the layer.
     public func triggerCell(layer: Int, column: Int) {
-        guard show.layers.indices.contains(layer), (0..<Show.columnCount).contains(column) else { return }
+        guard show.layers.indices.contains(layer), (0..<show.totalColumns).contains(column) else { return }
         let bar = currentBar()
         var s = show
-        trigger(&s.layers[layer], column: s.layers[layer].cells[column] != nil ? column : nil, bar: bar)
+        let filled = s.layers[layer].clip(at: column) != nil
+        trigger(&s.layers[layer], column: filled ? column : nil, bar: bar)
+        if filled { lastTriggeredBank = Bank.index(ofColumn: column) }
         show = s
         noteManualTrigger()
     }
 
-    /// Triggers a column on every layer: each layer plays its cell in that column, or is cleared if empty.
+    /// Triggers a column (counted across all banks) on every layer: each layer plays its cell in that column, or is cleared if empty.
     public func triggerColumn(_ column: Int) {
         triggerColumn(column, applyScene: true)
         noteManualTrigger()
@@ -233,12 +253,13 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
 
     /// Triggers a column; `applyScene` switches to its Genre-Look FX scene if it has one.
     func triggerColumn(_ column: Int, applyScene: Bool) {
-        guard (0..<Show.columnCount).contains(column) else { return }
+        guard (0..<show.totalColumns).contains(column) else { return }
         let bar = currentBar()
         var s = show
         for i in s.layers.indices {
-            trigger(&s.layers[i], column: s.layers[i].cells[column] != nil ? column : nil, bar: bar)
+            trigger(&s.layers[i], column: s.layers[i].clip(at: column) != nil ? column : nil, bar: bar)
         }
+        if s.columnHasContent(column) { lastTriggeredBank = Bank.index(ofColumn: column) }
         // Column scene (Genre Look): switch the master FX, keeping brightness + blackout.
         if applyScene, let fx = s.fxForTriggeredColumn(column) { s.fx = fx }
         show = s
@@ -255,22 +276,21 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     }
 
     /// True if any layer has a clip in `column`.
-    public func columnHasContent(_ column: Int) -> Bool {
-        show.layers.contains { $0.cells.indices.contains(column) && $0.cells[column] != nil }
-    }
+    public func columnHasContent(_ column: Int) -> Bool { show.columnHasContent(column) }
 
     // MARK: - Genre looks
 
-    /// Column the Looks browser applies to (nil = follow the selected cell's column).
-    public var lookTargetColumnOverride: Int?
+    /// Position in the visible bank the Looks browser applies to (nil = follow the selected cell).
+    public var lookTargetSlot: Int?
+    /// The column (across all banks) the Looks browser applies to; always in the visible bank.
     public var lookTargetColumn: Int {
-        get { lookTargetColumnOverride ?? selectedCell?.column ?? 0 }
-        set { lookTargetColumnOverride = newValue }
+        get { show.visibleBank * Show.columnCount + (lookTargetSlot ?? selectedCell?.slot ?? 0) }
+        set { lookTargetSlot = Bank.slot(ofColumn: newValue) }
     }
 
     /// Applies a Genre Look to a column (cells, layer blend/opacity/mod, FX scene).
     public func applyLook(_ look: GenreLook, toColumn column: Int) {
-        guard (0..<Show.columnCount).contains(column) else { return }
+        guard (0..<show.totalColumns).contains(column) else { return }
         var s = show
         s.applyLook(look, toColumn: column)
         // If that column is playing on some layer, restart it with the new clips.
@@ -280,11 +300,11 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     }
 
     /// Column used by "Apply & Play": the target column if empty, else the first
-    /// empty column, else the target column.
+    /// empty column of the visible bank, else the target column.
     public func playColumn(for look: GenreLook) -> Int {
         let target = lookTargetColumn
         if !columnHasContent(target) { return target }
-        return (0..<Show.columnCount).first { !columnHasContent($0) } ?? target
+        return show.columns(inBank: show.visibleBank).first { !columnHasContent($0) } ?? target
     }
 
     /// Applies a look (see `playColumn(for:)`) and triggers that column.
@@ -304,22 +324,23 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         show.audio = a
     }
 
-    /// Fills columns 1–8 with the genre bank (no confirmation).
+    /// Fills the visible bank with the genre looks (no confirmation).
     public func applyGenreBank() {
         var s = show
-        s.applyGenreBank()
-        for i in s.layers.indices where s.layers[i].activeColumn != nil { s.layers[i].triggerSerial &+= 1 }
+        let columns = s.columns(inBank: s.visibleBank)
+        s.applyGenreBank(toBank: s.visibleBank)
+        for i in s.layers.indices where s.layers[i].activeColumn.map(columns.contains) == true { s.layers[i].triggerSerial &+= 1 }
         show = s
     }
 
     /// Asks before overwriting non-empty cells, then loads the genre bank.
     public func confirmApplyGenreBank() {
-        let filled = show.layers.reduce(0) { $0 + $1.cells.filter { $0 != nil }.count }
+        let filled = show.clipCount(inBank: show.visibleBank)
         if filled > 0 {
             let alert = NSAlert()
             alert.messageText = "Load the genre bank?"
-            alert.informativeText = "Columns 1–8 will be filled with \(min(GenreLook.all.count, Show.columnCount)) Genre Looks. "
-                + "\(filled) existing clip\(filled == 1 ? "" : "s") in the grid will be replaced or cleared."
+            alert.informativeText = "Columns 1–8 of “\(show.banks[show.visibleBank].name)” will be filled with \(min(GenreLook.all.count, Show.columnCount)) Genre Looks. "
+                + "\(filled) existing clip\(filled == 1 ? "" : "s") in this bank will be replaced or cleared."
             alert.addButton(withTitle: "Load Bank")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -365,7 +386,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     /// Moves (or swaps) a clip between cells. Playing state follows the clip.
     public func moveCell(from src: CellRef, to dst: CellRef) {
         guard src != dst, clip(at: src) != nil, show.layers.indices.contains(dst.layer),
-              (0..<Show.columnCount).contains(dst.column) else { return }
+              (0..<show.totalColumns).contains(dst.column) else { return }
         var s = show
         let moving = s.layers[src.layer].cells[src.column]
         let displaced = s.layers[dst.layer].cells[dst.column]
@@ -383,21 +404,21 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
             if s.layers[dst.layer].activeColumn == dst.column { s.layers[dst.layer].triggerSerial &+= 1 }
         }
         show = s
-        if selectedCell == src { selectedCell = dst }
+        if selectedCell == src { select(dst) }
     }
 
-    /// Adds clips for dropped files starting at `ref`, filling to the right.
+    /// Adds clips for dropped files starting at `ref`, filling to the right up to the end of the bank.
     @discardableResult
     public func dropFiles(_ urls: [URL], at ref: CellRef) -> Int {
         var column = ref.column
         var added = 0
         for url in urls {
-            guard column < Show.columnCount, let clip = Clip.fromFile(url) else { continue }
+            guard show.columns(inBank: ref.bank).contains(column), let clip = Clip.fromFile(url) else { continue }
             setCell(layer: ref.layer, column: column, clip: clip)
             column += 1
             added += 1
         }
-        if added > 0 { selectedCell = ref; selectedLayer = ref.layer }
+        if added > 0 { select(ref) }
         return added
     }
 
@@ -409,7 +430,9 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         setCell(layer: ref.layer, column: ref.column, clip: nil)
     }
 
+    /// Selects a cell, showing its bank if another one is on screen.
     public func select(_ ref: CellRef) {
+        showBank(ref.bank)
         selectedCell = ref
         selectedLayer = ref.layer
     }
@@ -724,7 +747,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     @ObservationIgnored private var lastSeenDropTime: Double = 0
     @ObservationIgnored var lastAutopilotSwitchBar: Double?
     /// Column most recently triggered as a whole (drop "next column" steps from here).
-    public private(set) var lastTriggeredColumn: Int?
+    public internal(set) var lastTriggeredColumn: Int?
 
     /// Watches for a new drop in `frame` and performs `show.dynamics.dropAction`.
     /// Returns the column it triggered, if any. Called by the 30 Hz timer (public for tests).
@@ -748,10 +771,10 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         return col
     }
 
-    /// The column a drop switches to: columns with content (preferring Genre Look
+    /// The column a drop switches to: columns of the playing bank with content (preferring Genre Look
     /// columns), never the one already playing.
     public func dropColumn(_ action: DropAction) -> Int? {
-        let content = (0..<Show.columnCount).filter { columnHasContent($0) }
+        let content = show.columns(inBank: playingBank).filter { columnHasContent($0) }
         let looks = content.filter {
             (show.columnLooks.indices.contains($0) && show.columnLooks[$0] != nil)
                 || (show.columnFX.indices.contains($0) && show.columnFX[$0] != nil)
@@ -929,7 +952,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
 
     public func perform(_ cmd: KeyCommand) {
         switch cmd {
-        case .triggerColumn(let c): triggerColumn(c)
+        case .triggerColumn(let slot): triggerColumn(bank: show.visibleBank, slot: slot)
         case .tap: tapTempo()
         case .flash: flash()
         case .toggleBlackout: toggleBlackout()
@@ -944,7 +967,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
             MainActor.assumeIsolated { self?.refreshDisplays() }
         })
         observers.append(nc.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.autosaveNow() }
+            MainActor.assumeIsolated { self?.autosaveNow(); self?.library.saveNow() }
         })
     }
 
@@ -954,10 +977,8 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         var s = Show.makeDefault()
         s.audio = show.audio        // keep the audio routing of this machine
         s.safety = show.safety
-        show = s
+        replaceShow(s)
         documentURL = nil
-        selectedCell = CellRef(layer: 0, column: 0)
-        selectedLayer = 0
     }
 
     public func saveShow(to url: URL) throws {
@@ -975,11 +996,21 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
         var s = try ShowFile.decode(data)
         let bar = currentBar()
         for i in s.layers.indices { s.layers[i].triggerBar = bar; s.layers[i].triggerSerial &+= 1 }
-        show = s
+        replaceShow(s)
         documentURL = url
-        selectedCell = CellRef(layer: 0, column: 0)
-        selectedLayer = 0
         refreshDisplays()
+    }
+
+    /// Swaps in another show and forgets what the old one was playing.
+    private func replaceShow(_ s: Show) {
+        lastTriggeredBank = nil
+        lastTriggeredColumn = nil
+        lastAutoClipColumn = nil
+        lastAutopilotColumn = nil
+        autoBypassOriginal = [:]
+        show = s
+        selectedLayer = 0
+        selectedCell = CellRef(layer: 0, bank: s.visibleBank, slot: 0)
     }
 
     public var windowTitle: String { "PulseDeck — \(showTitle)" }
@@ -1066,10 +1097,9 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     }
 
     private func writeAutosaveInBackground() {
-        guard let data = try? ShowFile.encode(show) else { return }
-        let url = autosaveURL
-        Task.detached(priority: .utility) {
-            try? ShowFile.writeAtomically(data, to: url)
+        let url = autosaveURL, show = self.show
+        autosaveQueue.async {
+            if let data = try? ShowFile.encode(show) { try? ShowFile.writeAtomically(data, to: url) }
         }
     }
 
@@ -1077,7 +1107,10 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     public func autosaveNow() {
         guard autosaveEnabled, bootstrapped else { return }
         autosaveTask?.cancel()
-        if let data = try? ShowFile.encode(show) { try? ShowFile.writeAtomically(data, to: autosaveURL) }
+        let url = autosaveURL, show = self.show
+        autosaveQueue.sync {
+            if let data = try? ShowFile.encode(show) { try? ShowFile.writeAtomically(data, to: url) }
+        }
     }
 
     private func restoreAutosave() -> Show {
@@ -1157,6 +1190,7 @@ public enum ShowFile {
 // MARK: - Keyboard mapping
 
 public enum KeyCommand: Equatable, Sendable {
+    /// Position in the visible bank, 0...7.
     case triggerColumn(Int)
     case tap
     case flash

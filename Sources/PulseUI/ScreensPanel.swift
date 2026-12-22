@@ -185,15 +185,9 @@ private struct ScreenCard: View {
                           format: { String(format: "%.2f×", $0) })
             }
             FieldRow(label: "Layers", labelWidth: 70) {
-                ForEach(0..<Show.layerCount, id: \.self) { i in
-                    ChipToggle(title: "L\(i + 1)", isOn: Binding(
-                        get: { screen.layerMask.indices.contains(i) ? screen.layerMask[i] : true },
-                        set: { v in model.updateScreen(id: id) { s in
-                            while s.layerMask.count < Show.layerCount { s.layerMask.append(true) }
-                            s.layerMask[i] = v
-                        } }), minWidth: 40)
+                LayerChips(count: model.show.layers.count, isOn: { screen.layerMask.indices.contains($0) ? screen.layerMask[$0] : true }) { i, on in
+                    model.updateScreen(id: id) { s in if s.layerMask.indices.contains(i) { s.layerMask[i] = on } }
                 }
-                Spacer(minLength: 0)
             }
             }
             .disabled(model.isMappedToStage(screen))

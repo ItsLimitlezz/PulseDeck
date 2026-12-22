@@ -487,15 +487,9 @@ private struct StageSidebar: View {
                 }
                 BarSlider("Zoom", value: model.binding(\.stage.zoom), range: 1...4, defaultValue: 1, format: { String(format: "%.2f×", $0) })
                 FieldRow(label: "Layers", labelWidth: 52) {
-                    ForEach(0..<Show.layerCount, id: \.self) { i in
-                        ChipToggle(title: "L\(i + 1)", isOn: Binding(
-                            get: { model.show.stage.layerMask.indices.contains(i) ? model.show.stage.layerMask[i] : true },
-                            set: { v in
-                                var m = model.show.stage.layerMask
-                                while m.count < Show.layerCount { m.append(true) }
-                                m[i] = v
-                                model.show.stage.layerMask = m
-                            }), minWidth: 38)
+                    LayerChips(count: model.show.layers.count,
+                               isOn: { model.show.stage.layerMask.indices.contains($0) ? model.show.stage.layerMask[$0] : true }) { i, on in
+                        if model.show.stage.layerMask.indices.contains(i) { model.show.stage.layerMask[i] = on }
                     }
                 }
                 ChipToggle(title: "Live stage preview behind regions", isOn: $showPreview, color: Theme.soft, systemImage: "play.display")

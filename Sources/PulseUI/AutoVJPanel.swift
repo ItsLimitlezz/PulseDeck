@@ -43,6 +43,15 @@ struct AutoVJPanel: View {
                                  selection: model.binding(\.autopilot.everyBars), labelWidth: 54)
                     LabeledPills(label: "Mode", options: AutoClipMode.allCases.map { ($0, $0.displayName) },
                                  selection: model.binding(\.autopilot.clipMode), labelWidth: 54)
+                    if model.show.banks.count > 1 {
+                        LabeledPills(label: "Banks", options: AutoBankMode.allCases.map { ($0, $0.displayName) },
+                                     selection: model.binding(\.autopilot.bankMode), labelWidth: 54)
+                        Text(ap.bankMode == .playing
+                             ? "Stays in the bank you last triggered from (\(model.show.banks[model.playingBank].name)). Looking at another bank changes nothing."
+                             : "Picks from the pools of every bank.")
+                            .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(spacing: 6) {
                         ChipToggle(title: "Edit pool on the grid", isOn: $model.autoVJEditPool, color: Theme.accent,
                                    systemImage: "hand.tap")
@@ -58,6 +67,9 @@ struct AutoVJPanel: View {
                         Button("None") { model.setAutoPool(.none) }.buttonStyle(ChipButtonStyle(height: 24, fill: true))
                         Button("Only with content") { model.setAutoPool(.onlyWithContent) }
                             .buttonStyle(ChipButtonStyle(height: 24, fill: true))
+                    }
+                    if model.show.banks.count > 1 {
+                        Text("These set the pool of the bank on screen.").font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                     }
                 }
             }
@@ -115,17 +127,11 @@ struct AutoVJPanel: View {
                     LabeledPills(label: "Every", options: Self.bars.map { ($0.0, $0.1 + " bars") },
                                  selection: model.binding(\.autopilot.layerShuffleEveryBars), color: Theme.green, labelWidth: 54)
                     FieldRow(label: "Pool", labelWidth: 54) {
-                        ForEach(0..<Show.layerCount, id: \.self) { i in
-                            ChipToggle(title: "L\(i + 1)", isOn: Binding(
-                                get: { ap.layerPool.indices.contains(i) ? ap.layerPool[i] : true },
-                                set: { v in
-                                    var p = model.show.autopilot.layerPool
-                                    while p.count < Show.layerCount { p.append(true) }
-                                    p[i] = v
-                                    model.show.autopilot.layerPool = p
-                                }), color: Theme.green, minWidth: 40)
+                        LayerChips(count: model.show.layers.count, color: Theme.green,
+                                   isOn: { ap.layerPool.indices.contains($0) ? ap.layerPool[$0] : true }) { i, on in
+                            guard model.show.autopilot.layerPool.indices.contains(i) else { return }
+                            model.show.autopilot.layerPool[i] = on
                         }
-                        Spacer(minLength: 0)
                     }
                     Text("Randomly bypasses some pool layers (never all). Turning Auto VJ off restores them.")
                         .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)

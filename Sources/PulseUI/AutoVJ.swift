@@ -128,18 +128,23 @@ extension AppModel {
 
     // MARK: Clips
 
+    /// Columns the bank rule allows: the playing bank's, or every bank's.
+    var autoVJColumns: Range<Int> {
+        show.autopilot.bankMode == .all ? 0..<show.totalColumns : show.columns(inBank: playingBank)
+    }
+
     /// Columns Auto VJ may trigger in `.columns` mode (in the pool and with content).
     public var autoVJColumnCandidates: [Int] {
         let pool = show.autopilot.columnPool
-        return (0..<Show.columnCount).filter { (pool.indices.contains($0) ? pool[$0] : true) && columnHasContent($0) }
+        return autoVJColumns.filter { (pool.indices.contains($0) ? pool[$0] : true) && columnHasContent($0) }
     }
 
     /// Cells a layer may play in `.mixLayers` mode (in the pool and non-empty).
     public func autoVJCellCandidates(layer: Int) -> [Int] {
         guard show.layers.indices.contains(layer) else { return [] }
         let pool = show.autopilot.cellPool.indices.contains(layer) ? show.autopilot.cellPool[layer] : []
-        return (0..<Show.columnCount).filter {
-            show.layers[layer].cells[$0] != nil && (pool.indices.contains($0) ? pool[$0] : true)
+        return autoVJColumns.filter {
+            show.layers[layer].clip(at: $0) != nil && (pool.indices.contains($0) ? pool[$0] : true)
         }
     }
 
@@ -199,6 +204,7 @@ extension AppModel {
                 s.layers[li].triggerBar = bar
                 if firstScene == nil, s.columnFX.indices.contains(col), s.columnFX[col] != nil { firstScene = col }
             }
+            if let bank = s.layers.compactMap(\.activeColumn).first.map(Bank.index(ofColumn:)), ap.bankMode == .all { lastTriggeredBank = bank }
             lastAutoClipColumn = firstScene ?? s.layers.first(where: { $0.activeColumn != nil })?.activeColumn
             show = s
         }
@@ -277,21 +283,21 @@ extension AppModel {
 
     public enum AutoPoolPreset: Sendable { case all, none, onlyWithContent }
 
-    /// Quick pool presets for the current clip mode (or both pools).
+    /// Quick pool presets for the bank on screen (both pools).
     public func setAutoPool(_ preset: AutoPoolPreset) {
         var ap = show.autopilot
-        for c in 0..<Show.columnCount {
+        for c in show.columns(inBank: show.visibleBank) {
             let v: Bool = switch preset {
             case .all: true
             case .none: false
             case .onlyWithContent: columnHasContent(c)
             }
             if ap.columnPool.indices.contains(c) { ap.columnPool[c] = v }
-            for l in 0..<Show.layerCount where ap.cellPool.indices.contains(l) && ap.cellPool[l].indices.contains(c) {
+            for l in show.layers.indices where ap.cellPool.indices.contains(l) && ap.cellPool[l].indices.contains(c) {
                 ap.cellPool[l][c] = switch preset {
                 case .all: true
                 case .none: false
-                case .onlyWithContent: show.layers[l].cells[c] != nil
+                case .onlyWithContent: show.layers[l].clip(at: c) != nil
                 }
             }
         }

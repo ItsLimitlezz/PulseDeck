@@ -95,15 +95,15 @@ final class RendererRegistry: @unchecked Sendable {
     }
 }
 
-/// Per-layer clip playheads, shared by every screen so that a restart (new
+/// Clip playheads by layer id, shared by every screen so that a restart (new
 /// trigger serial or auto-advance step) happens once, at the same host time,
 /// for all outputs.
 ///
 /// Synchronization: `lock` guards `entries`.
 final class Playheads: @unchecked Sendable {
+    /// No column here: a clip that is moved, or whose bank shifts, plays on.
     struct Key: Equatable {
         var serial: Int
-        var column: Int
         var clip: UUID
     }
 
@@ -115,13 +115,12 @@ final class Playheads: @unchecked Sendable {
     }
 
     private let lock = UnfairLock()
-    private var entries = Array(repeating: Entry(), count: Show.layerCount)
+    private var entries: [UUID: Entry] = [:]
 
     /// Returns the clip start time and restart generation for `layer` at time `t`.
-    func resolve(layer: Int, key: Key, t: Double) -> (start: Double, generation: Int) {
+    func resolve(layer: UUID, key: Key, t: Double) -> (start: Double, generation: Int) {
         lock.withLock {
-            guard entries.indices.contains(layer) else { return (t, 0) }
-            var e = entries[layer]
+            var e = entries[layer] ?? Entry()
             // Accept a new key only moving forward in time, so screens with
             // slightly different presentation times cannot ping-pong it.
             if e.key != key && (e.key == nil || t >= e.setTime) {
@@ -132,6 +131,13 @@ final class Playheads: @unchecked Sendable {
                 entries[layer] = e
             }
             return (e.start, e.generation)
+        }
+    }
+
+    /// Forgets layers that no longer exist.
+    func keep(_ layers: Set<UUID>) {
+        lock.withLock {
+            for id in entries.keys where !layers.contains(id) { entries[id] = nil }
         }
     }
 }

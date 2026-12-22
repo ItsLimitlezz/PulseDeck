@@ -14,7 +14,7 @@ struct LooksPanel: View {
                         .font(Theme.ui(10.5)).foregroundStyle(Theme.textFaint)
                         .fixedSize(horizontal: false, vertical: true)
                     FieldRow(label: "Column", labelWidth: 52) {
-                        PillPicker(options: (0..<Show.columnCount).map { ($0, "\($0 + 1)") },
+                        PillPicker(options: model.show.columns(inBank: model.show.visibleBank).map { ($0, "\(Bank.slot(ofColumn: $0) + 1)") },
                                    selection: Binding(get: { model.lookTargetColumn }, set: { model.lookTargetColumn = $0 }),
                                    color: Theme.soft)
                     }
@@ -22,22 +22,25 @@ struct LooksPanel: View {
                     Text(columnStatus(target, look: current))
                         .font(Theme.ui(10.5, .medium)).foregroundStyle(Theme.textDim)
                     Button { model.confirmApplyGenreBank() } label: {
-                        Label("Load genre bank into columns 1–8", systemImage: "square.grid.3x3.fill")
+                        Label(model.show.banks.count > 1 ? "Fill \(model.show.banks[model.show.visibleBank].name) with genre looks" : "Load genre bank into columns 1–8", systemImage: "square.grid.3x3.fill")
                     }
                     .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, height: 30, fill: true))
-                    .help("Fills columns 1–8 with the first eight looks. Asks before replacing existing clips.")
+                    .help("Fills columns 1–8 of the bank on screen with the first eight looks. Asks before replacing existing clips.")
                 }
             }
             ForEach(GenreLook.all) { look in
                 LookCard(model: model, look: look, targetColumn: target,
-                         appliedColumns: model.show.columnLooks.indices.filter { model.show.columnLooks[$0] == look.name })
+                         appliedColumns: model.show.columns(inBank: model.show.visibleBank).filter {
+                             model.show.columnLooks.indices.contains($0) && model.show.columnLooks[$0] == look.name
+                         })
             }
         }
     }
 
     private func columnStatus(_ c: Int, look: String?) -> String {
-        if let look { return "Column \(c + 1) has the \(look) look." }
-        return model.columnHasContent(c) ? "Column \(c + 1) has clips — applying replaces them." : "Column \(c + 1) is empty."
+        let n = Bank.slot(ofColumn: c) + 1
+        if let look { return "Column \(n) has the \(look) look." }
+        return model.columnHasContent(c) ? "Column \(n) has clips — applying replaces them." : "Column \(n) is empty."
     }
 }
 
@@ -65,7 +68,7 @@ private struct LookCard: View {
                             .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(inRange ? Theme.green : Theme.well))
                         Spacer(minLength: 0)
                         if !appliedColumns.isEmpty {
-                            Text("COL " + appliedColumns.map { "\($0 + 1)" }.joined(separator: ","))
+                            Text("COL " + appliedColumns.map { "\(Bank.slot(ofColumn: $0) + 1)" }.joined(separator: ","))
                                 .font(Theme.ui(8.5, .heavy)).foregroundStyle(Theme.soft)
                         }
                     }
@@ -92,13 +95,13 @@ private struct LookCard: View {
             }
             HStack(spacing: 6) {
                 Button { model.applyLook(look, toColumn: targetColumn) } label: {
-                    Label("Apply to col \(targetColumn + 1)", systemImage: "square.stack.3d.down.right")
+                    Label("Apply to col \(Bank.slot(ofColumn: targetColumn) + 1)", systemImage: "square.stack.3d.down.right")
                 }
                 .buttonStyle(ChipButtonStyle(height: 26, fill: true))
-                .help("Fill column \(targetColumn + 1) with this look (pick the column above)")
+                .help("Fill column \(Bank.slot(ofColumn: targetColumn) + 1) with this look (pick the column above)")
                 Button { model.applyLookAndPlay(look) } label: { Label("Apply & Play", systemImage: "play.fill") }
                     .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, height: 26, fill: true))
-                    .help("Apply to column \(model.playColumn(for: look) + 1) and trigger it now")
+                    .help("Apply to column \(Bank.slot(ofColumn: model.playColumn(for: look)) + 1) and trigger it now")
                 Button { model.useBPMRange(of: look) } label: { Label("BPM", systemImage: "metronome") }
                     .buttonStyle(ChipButtonStyle(color: Theme.green, isOn: inRange, height: 26))
                     .help("Set the tempo tracker's range to \(Int(look.bpmMin))–\(Int(look.bpmMax)) BPM")
