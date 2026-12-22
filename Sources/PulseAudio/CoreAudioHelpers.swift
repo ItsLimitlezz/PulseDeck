@@ -69,6 +69,14 @@ enum CA {
         return id
     }
 
+    /// The Mac's own microphone, if it has one.
+    static func builtInMicrophone() -> AudioDeviceID? {
+        objectList(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDevices).first { id in
+            get(id, kAudioDevicePropertyTransportType, initial: UInt32(0)) == kAudioDeviceTransportTypeBuiltIn
+                && channelCount(id, scope: kAudioObjectPropertyScopeInput) > 0
+        }
+    }
+
     static func deviceUID(_ id: AudioDeviceID) -> String? { string(id, kAudioDevicePropertyDeviceUID) }
     static func name(_ id: AudioObjectID) -> String? { string(id, kAudioObjectPropertyName) }
 

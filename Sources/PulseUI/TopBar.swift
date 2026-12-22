@@ -63,7 +63,7 @@ private struct AudioSourceBlock: View {
             HStack(spacing: 6) {
                 DarkMenu(title: audio.source.displayName, systemImage: icon(audio.source), width: 150) {
                     ForEach(AudioSourceKind.allCases) { k in
-                        Button { model.show.audio.source = k; if k == .inputDevice { model.refreshInputDevices() } } label: {
+                        Button { model.show.audio.source = k; if k == .inputDevice || k == .microphone { model.refreshInputDevices() } } label: {
                             Label(k.displayName, systemImage: icon(k))
                         }
                     }
@@ -82,7 +82,7 @@ private struct AudioSourceBlock: View {
             }
             sourceDetail(audio)
                 .frame(height: 24)
-            StatusLine(meter: model.meter)
+            StatusLine(meter: model.meter, isMic: audio.source == .microphone)
         }
     }
 
@@ -95,7 +95,7 @@ private struct AudioSourceBlock: View {
             HStack(spacing: 6) {
                 let name = model.inputDevices.first { $0.id == audio.inputDeviceUID }?.name
                     ?? (audio.inputDeviceUID == nil ? "Default input" : "Unavailable device")
-                DarkMenu(title: name, systemImage: "mic.fill", width: 218) {
+                DarkMenu(title: name, systemImage: "cable.connector", width: 218) {
                     Button("Default input") { model.show.audio.inputDeviceUID = nil }
                     Divider()
                     ForEach(model.inputDevices) { d in
@@ -106,6 +106,8 @@ private struct AudioSourceBlock: View {
                     .buttonStyle(ChipButtonStyle(height: 24))
                     .help("Refresh input devices")
             }
+        case .microphone:
+            MicControls(model: model)
         case .file:
             HStack(spacing: 6) {
                 Button { model.chooseAudioFile() } label: { Label("Choose…", systemImage: "folder") }
@@ -130,7 +132,8 @@ private struct AudioSourceBlock: View {
         switch k {
         case .processTap: "app.badge"
         case .screenCapture: "rectangle.dashed.badge.record"
-        case .inputDevice: "mic.fill"
+        case .inputDevice: "cable.connector"
+        case .microphone: "mic.fill"
         case .file: "doc.richtext"
         case .testBeat: "metronome.fill"
         }
@@ -139,6 +142,8 @@ private struct AudioSourceBlock: View {
 
 private struct StatusLine: View {
     let meter: MeterModel
+    /// A room always has some signal: say "No music" instead.
+    var isMic = false
 
     var body: some View {
         let st = meter.status
@@ -149,7 +154,7 @@ private struct StatusLine: View {
                 .foregroundStyle(Theme.textDim)
                 .lineLimit(1)
             if st.state == .running && !meter.hasSignal {
-                Text("NO SIGNAL").font(Theme.ui(9, .heavy)).foregroundStyle(Theme.amber)
+                Text(isMic ? "No music" : "NO SIGNAL").font(Theme.ui(9, .heavy)).foregroundStyle(Theme.amber)
             }
         }
     }
