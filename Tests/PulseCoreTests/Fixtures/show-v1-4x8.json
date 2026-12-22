@@ -1,0 +1,786 @@
+{
+  "audio" : {
+    "autoStart" : true,
+    "bpmMax" : 160,
+    "bpmMin" : 80,
+    "holdTempoInBreakdowns" : true,
+    "latencyMs" : 0,
+    "sectionSensitivity" : 0.5,
+    "source" : "processTap",
+    "tapTarget" : "spotify",
+    "testBPM" : 126
+  },
+  "autopilot" : {
+    "cellPool" : [
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    ],
+    "changeColumns" : true,
+    "changeFX" : true,
+    "changeOnDrop" : true,
+    "clipMode" : "mixLayers",
+    "columnPool" : [
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true
+    ],
+    "enabled" : true,
+    "everyBars" : 8,
+    "fxEveryBars" : 16,
+    "fxPool" : [
+
+    ],
+    "hueDrift" : false,
+    "layerPool" : [
+      true,
+      true,
+      false,
+      true
+    ],
+    "layerShuffle" : false,
+    "layerShuffleEveryBars" : 8,
+    "order" : "random",
+    "preferColumnScenes" : true
+  },
+  "columnFX" : [
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+      "blackout" : false,
+      "bloom" : 0,
+      "brightness" : 1,
+      "contrast" : 0,
+      "desaturate" : 0,
+      "duotone" : 0,
+      "duotoneHue1" : 0.75,
+      "duotoneHue2" : 0.12,
+      "edgeGlow" : 0,
+      "filmGrain" : 0,
+      "fisheye" : 0,
+      "glitch" : 0.5,
+      "halftone" : 0,
+      "hueShift" : 0,
+      "hueSpinPerBar" : 0,
+      "invertEveryBeats" : 0,
+      "kaleidoSegments" : 0,
+      "mirror" : "off",
+      "pixelSort" : 0,
+      "pixelate" : 0,
+      "posterize" : 0,
+      "pump" : 0,
+      "radialBlur" : 0,
+      "rgbSplit" : 0.6,
+      "ripple" : 0,
+      "shake" : 0.5,
+      "strobe" : "off",
+      "swirl" : 0,
+      "tile" : 0,
+      "trails" : 0,
+      "vhs" : 0.25,
+      "vignette" : 0.4,
+      "zoomPulse" : 0.45
+    },
+    null,
+    {
+      "blackout" : false,
+      "bloom" : 0,
+      "brightness" : 1,
+      "contrast" : 0.35,
+      "desaturate" : 1,
+      "duotone" : 0,
+      "duotoneHue1" : 0.75,
+      "duotoneHue2" : 0.12,
+      "edgeGlow" : 0,
+      "filmGrain" : 0.4,
+      "fisheye" : 0,
+      "glitch" : 0.15,
+      "halftone" : 0,
+      "hueShift" : 0,
+      "hueSpinPerBar" : 0,
+      "invertEveryBeats" : 8,
+      "kaleidoSegments" : 0,
+      "mirror" : "off",
+      "pixelSort" : 0,
+      "pixelate" : 0,
+      "posterize" : 0,
+      "pump" : 0.2,
+      "radialBlur" : 0,
+      "rgbSplit" : 0,
+      "ripple" : 0,
+      "shake" : 0,
+      "strobe" : "off",
+      "swirl" : 0,
+      "tile" : 0,
+      "trails" : 0,
+      "vhs" : 0,
+      "vignette" : 0.45,
+      "zoomPulse" : 0
+    }
+  ],
+  "columnLooks" : [
+    null,
+    null,
+    null,
+    null,
+    null,
+    "Dubstep",
+    null,
+    "Techno"
+  ],
+  "dynamics" : {
+    "blackoutGaps" : true,
+    "blackoutOnSilence" : true,
+    "breakdownBrightness" : 0.65,
+    "buildupRamp" : true,
+    "dropAction" : "none",
+    "dropBurstBars" : 2,
+    "dropHit" : true,
+    "dropStrobe" : true,
+    "dropStrobeBars" : 4,
+    "dropStrobeRate" : 1,
+    "enabled" : true,
+    "quietFX" : true,
+    "quietStopsFlashes" : true
+  },
+  "fx" : {
+    "blackout" : false,
+    "bloom" : 0,
+    "brightness" : 1,
+    "contrast" : 0,
+    "desaturate" : 0,
+    "duotone" : 0,
+    "duotoneHue1" : 0.75,
+    "duotoneHue2" : 0.12,
+    "edgeGlow" : 0,
+    "filmGrain" : 0,
+    "fisheye" : 0,
+    "glitch" : 0,
+    "halftone" : 0,
+    "hueShift" : 0,
+    "hueSpinPerBar" : 0,
+    "invertEveryBeats" : 0,
+    "kaleidoSegments" : 0,
+    "mirror" : "off",
+    "pixelSort" : 0,
+    "pixelate" : 0,
+    "posterize" : 0,
+    "pump" : 0,
+    "radialBlur" : 0,
+    "rgbSplit" : 0,
+    "ripple" : 0,
+    "shake" : 0,
+    "strobe" : "off",
+    "swirl" : 0,
+    "tile" : 0,
+    "trails" : 0.4,
+    "vhs" : 0,
+    "vignette" : 0.2,
+    "zoomPulse" : 0
+  },
+  "layers" : [
+    {
+      "activeColumn" : 0,
+      "advanceMode" : "next",
+      "autoAdvanceBars" : 0,
+      "blend" : "normal",
+      "bypass" : false,
+      "cells" : [
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "plasma"
+            }
+          },
+          "id" : "3E607719-F20A-402F-9FB9-BE2FFC68587D",
+          "name" : "Plasma",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "tunnel"
+            }
+          },
+          "id" : "D3B22DD0-B157-4FBB-BDFD-46608CCAC8E6",
+          "name" : "Tunnel",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "warpStars"
+            }
+          },
+          "id" : "AF0D3F3F-5C76-4FAA-AFA4-C96E3247545F",
+          "name" : "Warp Stars",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "lightChase"
+            }
+          },
+          "id" : "E8C6EFF9-9441-49B7-9358-2713DA8D9897",
+          "name" : "Chase",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        null,
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "wobble"
+            }
+          },
+          "id" : "DC66C270-47DB-4481-B21D-AE5C8D758C94",
+          "name" : "Dubstep · Wobble",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.33,
+            "hue2" : 0.8,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        null,
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "dotMatrix"
+            }
+          },
+          "id" : "0F37B2E8-7186-4B91-91D2-6B121AF1BF10",
+          "name" : "Techno · Dot Matrix",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0,
+            "hue2" : 0,
+            "intensity" : 0.95,
+            "paletteBars" : 4,
+            "saturation" : 0,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        }
+      ],
+      "id" : "5D87C17C-E381-4D34-A69D-930C5799B919",
+      "modAmount" : 1,
+      "modSource" : "none",
+      "name" : "Layer 1",
+      "opacity" : 1,
+      "solo" : false,
+      "triggerBar" : 0,
+      "triggerSerial" : 0
+    },
+    {
+      "advanceMode" : "next",
+      "autoAdvanceBars" : 0,
+      "blend" : "screen",
+      "bypass" : false,
+      "cells" : [
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "beatRings"
+            }
+          },
+          "id" : "5BB80652-C42E-4C71-9136-DEEE97832A4B",
+          "name" : "Beat Rings",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "lasers"
+            }
+          },
+          "id" : "DE7ED02D-B551-4BFD-8E17-37E5809B0EA6",
+          "name" : "Lasers",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "spectrum"
+            }
+          },
+          "id" : "E9E69873-0EEB-46FF-926A-44CAC9921C42",
+          "name" : "Spectrum",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "lightStrobe"
+            }
+          },
+          "id" : "E5C5B77E-F827-455B-83DE-BABF3A007C67",
+          "name" : "Strobe",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        null,
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "glitchBlocks"
+            }
+          },
+          "id" : "848004EE-E952-4D07-96DE-4A576FCE431B",
+          "name" : "Dubstep · Glitch Blocks",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.8,
+            "hue2" : 0.33,
+            "intensity" : 0.9,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1.2,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        },
+        null,
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "wireframe"
+            }
+          },
+          "id" : "D61889F8-82DC-4955-B9C8-1046E7AAA6A7",
+          "name" : "Techno · Wireframe",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0,
+            "hue2" : 0,
+            "intensity" : 0.9,
+            "paletteBars" : 4,
+            "saturation" : 0,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        }
+      ],
+      "id" : "8F37220E-2139-4DBB-B165-81C768513246",
+      "modAmount" : 1,
+      "modSource" : "none",
+      "name" : "Layer 2",
+      "opacity" : 0.85,
+      "solo" : false,
+      "triggerBar" : 0,
+      "triggerSerial" : 0
+    },
+    {
+      "activeColumn" : 4,
+      "advanceMode" : "random",
+      "autoAdvanceBars" : 4,
+      "blend" : "screen",
+      "bypass" : false,
+      "cells" : [
+        null,
+        null,
+        null,
+        null,
+        {
+          "beatJumpBeats" : 4,
+          "content" : {
+            "video" : {
+              "_0" : {
+                "bookmark" : "bm90LWEtcmVhbC1ib29rbWFyaw==",
+                "path" : "\/Volumes\/Clips\/loop a.mov"
+              }
+            }
+          },
+          "fitOverride" : "contain",
+          "id" : "FA692DE9-3F7D-46CB-87F5-4F255F370CD6",
+          "name" : "Loop A",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1.5
+        },
+        null,
+        null,
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "generator" : {
+              "_0" : "oscilloscope"
+            }
+          },
+          "id" : "95E5D560-15FD-47F7-B666-B1470C21C42D",
+          "name" : "Techno · Oscilloscope",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0,
+            "hue2" : 0,
+            "intensity" : 0.6,
+            "paletteBars" : 4,
+            "saturation" : 0,
+            "speed" : 1.2,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        }
+      ],
+      "id" : "C962301D-DF8D-43B2-AEF1-7F53A15143C0",
+      "modAmount" : 1,
+      "modSource" : "none",
+      "name" : "Videos",
+      "opacity" : 0.7,
+      "solo" : false,
+      "triggerBar" : 96.25,
+      "triggerSerial" : 12
+    },
+    {
+      "advanceMode" : "next",
+      "autoAdvanceBars" : 0,
+      "blend" : "normal",
+      "bypass" : true,
+      "cells" : [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        {
+          "beatJumpBeats" : 0,
+          "content" : {
+            "image" : {
+              "_0" : {
+                "path" : "\/Volumes\/Clips\/logo.png"
+              }
+            }
+          },
+          "id" : "FCAD6885-B56E-4DD7-9CAE-99E86AAC45CC",
+          "name" : "Logo",
+          "params" : {
+            "chasePattern" : "leftToRight",
+            "fixtures" : 8,
+            "hue1" : 0.58,
+            "hue2" : 0.92,
+            "intensity" : 1,
+            "paletteBars" : 4,
+            "saturation" : 1,
+            "speed" : 1,
+            "strobeRate" : "quarter",
+            "verticalFixtures" : true,
+            "white" : true
+          },
+          "speed" : 1
+        }
+      ],
+      "id" : "1752DAF5-A215-4E59-953F-0A5A5B3CFCF2",
+      "modAmount" : 1,
+      "modSource" : "none",
+      "name" : "Layer 4",
+      "opacity" : 1,
+      "solo" : false,
+      "triggerBar" : 0,
+      "triggerSerial" : 0
+    }
+  ],
+  "name" : "Friday Night",
+  "safety" : {
+    "maxFlashesPerSecond" : 3,
+    "strobeLimiterEnabled" : true
+  },
+  "screens" : [
+    {
+      "enabled" : true,
+      "fit" : "cover",
+      "fullscreen" : false,
+      "height" : 1080,
+      "id" : "FF217AD7-D44D-4895-9493-3E386F26A39D",
+      "layerMask" : [
+        true,
+        true,
+        true,
+        true
+      ],
+      "led" : {
+        "bloom" : 0.4,
+        "boost" : 1.4,
+        "enabled" : false,
+        "gap" : 0.3,
+        "ledsAcross" : 64,
+        "round" : true
+      },
+      "name" : "Main",
+      "panX" : 0,
+      "panY" : 0,
+      "rotation" : 0,
+      "wall" : {
+        "bezelMM" : 12,
+        "columns" : 2,
+        "enabled" : false,
+        "panelHeightMM" : 336,
+        "panelWidthMM" : 597,
+        "rows" : 1,
+        "tileDisplayIDs" : [
+          null,
+          null
+        ],
+        "tileDisplayUUIDs" : [
+          null,
+          null
+        ]
+      },
+      "width" : 1920,
+      "zoom" : 1
+    },
+    {
+      "enabled" : true,
+      "fit" : "cover",
+      "fullscreen" : false,
+      "height" : 1920,
+      "id" : "FB0F5EA8-B97E-447E-A473-D2DDCC8FE098",
+      "layerMask" : [
+        true,
+        false,
+        true,
+        false
+      ],
+      "led" : {
+        "bloom" : 0.4,
+        "boost" : 1.4,
+        "enabled" : false,
+        "gap" : 0.3,
+        "ledsAcross" : 64,
+        "round" : true
+      },
+      "name" : "Left",
+      "panX" : 0,
+      "panY" : 0,
+      "rotation" : 0,
+      "wall" : {
+        "bezelMM" : 12,
+        "columns" : 2,
+        "enabled" : false,
+        "panelHeightMM" : 336,
+        "panelWidthMM" : 597,
+        "rows" : 1,
+        "tileDisplayIDs" : [
+          null,
+          null
+        ],
+        "tileDisplayUUIDs" : [
+          null,
+          null
+        ]
+      },
+      "width" : 1080,
+      "zoom" : 1
+    }
+  ],
+  "stage" : {
+    "enabled" : true,
+    "fit" : "cover",
+    "height" : 1920,
+    "layerMask" : [
+      false,
+      true,
+      true,
+      true
+    ],
+    "panX" : 0,
+    "panY" : 0,
+    "width" : 3640,
+    "zoom" : 1
+  },
+  "version" : 1
+}
