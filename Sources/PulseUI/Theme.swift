@@ -1,82 +1,127 @@
 import SwiftUI
 import AppKit
+import CoreText
 import PulseCore
 
-/// The LIMITLEZZ design system, applied to a booth-dark control surface: near-black ground, cyan does most of the
-/// talking, magenta means "on air", everything is square-edged and flat. Green, amber and red stay functional.
+/// The LIMITLEZZ design system, applied to a dense control surface used in the dark: neutral near-black ground,
+/// Hanken Grotesk in sentence case, and colour in whole solid blocks.
+///
+/// - `accent` (cyan): the main action, the selection, active clips and columns, slider fills.
+/// - `hot` (magenta): live, the running tempo, beat one, drops, flash, the DJ side. It is also PulseDeck's own colour.
+///
+/// Both belong on every screen: if it looks black, white and gray, it is wrong.
+/// - `green`, `amber`, `red`: success, warning, danger. Always beside a word.
+///
+/// Text and icons on any of those fills are `onAccent`, never white. No glows, gradients or thin coloured edges.
 public enum Theme {
     // Surfaces
-    static let background = hex(0x04070C)     // void
-    static let panel = hex(0x08111A)          // surface
-    static let panelRaised = hex(0x0E1E29)    // surface-raised, a step lighter so buttons read as buttons
-    static let well = hex(0x04070C)
-    static let gridLine = hex(0x0B1821)
-    static let stroke = hex(0x1A2127)         // line
-    static let strokeStrong = hex(0x2C3843)   // line-strong
+    static let background = hex(0x0B0C0E)     // void
+    static let panel = hex(0x141619)          // surface
+    static let panelRaised = hex(0x1C1F23)    // surface-raised: a step up inside a panel
+    /// Resting fill of buttons and menus (the system's hover gray, so they read as buttons on every surface).
+    static let control = hex(0x262A2F)
+    static let controlHover = hex(0x343940)
+    /// Slider tracks, fields and empty cells.
+    static let well = hex(0x0B0C0E)
+    static let stroke = hex(0x262A2F)         // line: decorative hairlines
+    static let strokeStrong = hex(0x666E77)   // line-strong: field borders, 3:1
 
     // Text
-    static let text = hex(0xF2FBFF)           // ink
-    static let textDim = hex(0x8BA3AF)        // ink-muted
-    static let textFaint = hex(0x6E8592)
-    /// Label on a cyan, magenta, amber or green fill. Never white.
-    static let onAccent = hex(0x04070C)
+    static let text = hex(0xF4F5F6)           // ink
+    static let textBody = hex(0xC2C7CC)       // ink-body: copy, unselected options
+    static let textDim = hex(0x949BA3)        // ink-muted: labels, metadata
+    /// Same as `textDim`: nothing quieter than ink-muted stays readable in a booth.
+    static let textFaint = textDim
+    /// Text and icons on a cyan, magenta, green, amber, red or `soft` fill. Never white.
+    static let onAccent = hex(0x0B0C0E)
 
-    // Accents
+    // Colour
     static let accent = hex(0x39E7FF)         // cyan
-    static let hot = hex(0xFF00B8)            // magenta: on air, beat one, drops
-    static let soft = hex(0xB9C6CE)           // ink-body: secondary controls
-    static let amber = hex(0xFFB52E)          // lights, warnings
-    static let green = hex(0x23D161)
-    static let red = hex(0xFF3B3B)
+    static let hot = hex(0xFF00B8)            // magenta, for fills
+    static let hotText = hex(0xFF4FCB)        // magenta set as small text
+    /// Neutral solid block: a selected "Off", or a control that is on but not worth a colour.
+    static let soft = textBody
+    static let green = hex(0x45C98A)          // success
+    static let amber = hex(0xE8B04A)          // warning; also the light fixtures
+    static let red = hex(0xFF7A70)            // danger
 
-    static let corner: CGFloat = 4
-    static let smallCorner: CGFloat = 0
+    static let corner: CGFloat = 10           // panels, cards
+    static let smallCorner: CGFloat = 6       // buttons, badges, fields, media
+    static let innerCorner: CGFloat = 4       // a block inside a 6 pt control
 
     static func hex(_ v: UInt32) -> Color {
         Color(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255)
     }
 
     // MARK: Type
-    // The fonts ship in the app bundle (Info.plist, ATSApplicationFontsPath). Run outside the bundle, everything
-    // falls back to the system font.
+    // Hanken Grotesk ships in the app bundle (Info.plist, ATSApplicationFontsPath). A binary run from the package
+    // folder registers the same files itself; anywhere else everything falls back to the system font.
 
-    enum Face: String {
-        case display = "ChakraPetch-Bold"
-        case ui = "SpaceGroteskLight-Medium", uiBold = "SpaceGroteskLight-Bold"
-        case mono = "SpaceMono-Regular", monoBold = "SpaceMono-Bold"
+    enum Face: String, CaseIterable {
+        case regular = "HankenGrotesk-Regular", medium = "HankenGrotesk-Medium", semibold = "HankenGrotesk-SemiBold"
 
         var isInstalled: Bool { NSFont(name: rawValue, size: 12) != nil }
     }
 
-    private static let hasFonts = Face.display.isInstalled && Face.ui.isInstalled && Face.mono.isInstalled
+    static let hasFonts: Bool = {
+        if Face.allCases.allSatisfy(\.isInstalled) { return true }
+        var dir = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()
+        for _ in 0..<6 {
+            guard let d = dir, d.path != "/" else { break }
+            let fonts = d.appendingPathComponent("Resources/Fonts")
+            let files = Face.allCases.map { fonts.appendingPathComponent($0.rawValue + ".ttf") }
+            if files.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) {
+                for f in files { CTFontManagerRegisterFontsForURL(f as CFURL, .process, nil) }
+                break
+            }
+            dir = d.deletingLastPathComponent()
+        }
+        return Face.allCases.allSatisfy(\.isInstalled)
+    }()
 
-    /// Controls and copy (Space Grotesk; semibold and lighter use Medium, heavier uses Bold).
+    /// Everything. Three weights: regular for copy, medium for labels and buttons, semibold (and heavier) for titles
+    /// and selected items. Hanken's figures are tabular by default.
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        guard hasFonts else { return .system(size: size, weight: weight) }
-        let bold = [Font.Weight.bold, .heavy, .black].contains(weight)
-        return .custom((bold ? Face.uiBold : .ui).rawValue, fixedSize: size)
+        guard hasFonts else { return .system(size: size, weight: weight).monospacedDigit() }
+        let face: Face = switch weight {
+        case .ultraLight, .thin, .light, .regular: .regular
+        case .medium: .medium
+        default: .semibold
+        }
+        return .custom(face.rawValue, fixedSize: size)
     }
 
-    /// Panel titles and headlines (Chakra Petch Bold). Uppercase.
-    static func display(_ size: CGFloat) -> Font {
-        hasFonts ? .custom(Face.display.rawValue, fixedSize: size) : .system(size: size, weight: .heavy)
-    }
+    /// Titles and headlines, sentence case.
+    static func display(_ size: CGFloat) -> Font { ui(size, .semibold) }
 
-    /// Readouts, eyebrows and key caps (Space Mono).
-    static func mono(_ size: CGFloat, bold: Bool = false) -> Font {
-        hasFonts ? .custom((bold ? Face.monoBold : .mono).rawValue, fixedSize: size)
-                 : .system(size: size, weight: bold ? .bold : .regular, design: .monospaced)
-    }
+    /// Values and key caps. (The name is from the old look; it is Hanken with tabular figures, not a mono face.)
+    static func mono(_ size: CGFloat, bold: Bool = false) -> Font { ui(size, bold ? .semibold : .medium) }
+
+    /// Helper copy under a control.
+    static let caption = ui(11)
+    /// Labels beside controls, and controls themselves.
+    static let label = ui(12, .medium)
+    static let panelTitle = ui(14, .semibold)
 
     /// The same faces for the AppKit-drawn meters.
     static func nsFont(_ face: Face, _ size: CGFloat) -> NSFont {
-        NSFont(name: face.rawValue, size: size) ?? .monospacedDigitSystemFont(ofSize: size, weight: .bold)
+        if hasFonts, let f = NSFont(name: face.rawValue, size: size) { return f }
+        return .monospacedDigitSystemFont(ofSize: size, weight: face == .semibold ? .semibold : (face == .medium ? .medium : .regular))
     }
 
     static func hue(_ h: Float, s: Double = 0.85, b: Double = 1) -> Color {
         Color(hue: Double(h).truncatingRemainder(dividingBy: 1), saturation: s, brightness: b)
     }
 
+    /// Ink or near-black, whichever reads better on `hue(h, s:)`.
+    static func onHue(_ h: Float, s: Double = 0.85) -> Color {
+        guard let c = NSColor(hue(h, s: s)).usingColorSpace(.sRGB) else { return onAccent }
+        func lin(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let y = 0.2126 * lin(c.redComponent) + 0.7152 * lin(c.greenComponent) + 0.0722 * lin(c.blueComponent)
+        return y > 0.18 ? onAccent : text
+    }
+
+    /// The spectrum behind the hue sliders. It is the scale being picked from, not decoration.
     static let hueGradient = LinearGradient(
         colors: stride(from: 0.0, through: 1.0, by: 1.0 / 12).map { Color(hue: $0, saturation: 0.9, brightness: 1) },
         startPoint: .leading, endPoint: .trailing)
@@ -84,59 +129,147 @@ public enum Theme {
 
 // MARK: - Panel container
 
+/// The colour of a panel's title block.
+enum PanelTone {
+    /// No block: the title sits on the panel.
+    case plain
+    /// Cyan block: this panel edits the current selection, or is the active one.
+    case accent
+    /// Magenta block: live, or the DJ side (song dynamics, drops).
+    case hot
+    /// Amber block: something in this panel is set to a risky state (say it in words too).
+    case warning
+
+    var fill: Color {
+        switch self {
+        case .plain: .clear
+        case .accent: Theme.accent
+        case .hot: Theme.hot
+        case .warning: Theme.amber
+        }
+    }
+    /// Title and accessory text on the block.
+    var ink: Color { self == .plain ? Theme.text : Theme.onAccent }
+}
+
 struct Panel<Content: View, Accessory: View>: View {
     let title: String
     var systemImage: String? = nil
+    var tone: PanelTone = .plain
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
 
-    init(_ title: String, systemImage: String? = nil,
+    init(_ title: String, systemImage: String? = nil, tone: PanelTone = .plain,
          @ViewBuilder accessory: @escaping () -> Accessory,
          @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.systemImage = systemImage
+        self.tone = tone
         self.accessory = accessory
         self.content = content
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Rectangle().fill(Theme.accent).frame(width: 3, height: 11)
-                Text(title.uppercased())
-                    .font(Theme.display(13))
-                    .tracking(0.3)
-                    .foregroundStyle(Theme.text)
+                Text(title)
+                    .font(Theme.panelTitle)
+                    .foregroundStyle(tone.ink)
                     .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 4)
                 accessory()
             }
+            .padding(.horizontal, 12)
+            .frame(minHeight: tone == .plain ? 26 : 34)
+            .padding(.top, tone == .plain ? 9 : 0)
+            .background(tone.fill)
             content()
+                .padding(.horizontal, 12)
+                .padding(.top, tone == .plain ? 8 : 12)
+                .padding(.bottom, 12)
         }
-        .padding(12)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.corner, style: .continuous)
-                .fill(Theme.panel)
-        )
-        .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).strokeBorder(Theme.stroke))
+        .background(Theme.panel)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
     }
 }
 
 extension Panel where Accessory == EmptyView {
-    init(_ title: String, systemImage: String? = nil, @ViewBuilder content: @escaping () -> Content) {
-        self.init(title, systemImage: systemImage, accessory: { EmptyView() }, content: content)
+    init(_ title: String, systemImage: String? = nil, tone: PanelTone = .plain, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title, systemImage: systemImage, tone: tone, accessory: { EmptyView() }, content: content)
     }
 }
 
 struct SubHeader: View {
     let title: String
     var body: some View {
-        Text(title.uppercased())
-            .font(Theme.mono(9.5))
-            .tracking(1.6)
-            .foregroundStyle(Theme.textDim)
+        Text(title)
+            .font(Theme.ui(12, .semibold))
+            .foregroundStyle(Theme.textBody)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 2)
+            .padding(.top, 6)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// MARK: - Badges
+
+/// Solid badge with dark text: "Live", "In pool", "Blackout on".
+struct Badge: View {
+    let text: String
+    var color: Color = Theme.accent
+    var systemImage: String? = nil
+    /// The dot that goes with "Live".
+    var dot = false
+    /// Dark badge with text in `color`, for use on a colour block.
+    var inverted = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if dot { Circle().fill(inverted ? color : Theme.onAccent).frame(width: 6, height: 6) }
+            if let systemImage { Image(systemName: systemImage).font(Theme.ui(9, .semibold)) }
+            Text(text).font(Theme.ui(11, .semibold)).lineLimit(1)
+        }
+        .foregroundStyle(inverted ? color : Theme.onAccent)
+        .padding(.horizontal, 7)
+        .frame(height: 20)
+        .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(inverted ? Theme.background : color))
+        .fixedSize()
+    }
+}
+
+/// A coloured dot beside a word, for functional state. `onBlock` puts it on its own dark chip, for use on a colour block.
+struct StatusText: View {
+    let text: String
+    let color: Color
+    var onBlock = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(text).font(Theme.ui(11, .medium)).foregroundStyle(onBlock ? Theme.text : Theme.textBody).lineLimit(1)
+        }
+        .padding(.horizontal, onBlock ? 7 : 0)
+        .frame(height: 20)
+        .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(onBlock ? Theme.background : .clear))
+        .fixedSize()
+    }
+}
+
+/// A warning in a whole block, with dark text.
+struct NoticeBlock: View {
+    let text: String
+    var color: Color = Theme.amber
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "exclamationmark.triangle.fill").font(Theme.ui(12, .semibold))
+            Text(text).font(Theme.ui(12, .medium)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Theme.onAccent)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(color))
     }
 }
 
@@ -160,37 +293,23 @@ struct BarSlider: View {
             let w = max(geo.size.width, 1)
             let span = max(range.upperBound - range.lowerBound, 1e-9)
             let frac = CGFloat((min(max(value, range.lowerBound), range.upperBound) - range.lowerBound) / span)
-            let zeroFrac = CGFloat((min(max(0, range.lowerBound), range.upperBound) - range.lowerBound) / span)
+            let zeroFrac = bipolar ? CGFloat((min(max(0, range.lowerBound), range.upperBound) - range.lowerBound) / span) : 0
+            // At rest a bipolar bar keeps a small block on its centre, so the zero point stays visible.
+            let start = min(frac, zeroFrac) * w - (bipolar ? 2 : 0)
+            let fill = Rectangle()
+                .frame(width: max(0, abs(frac - zeroFrac) * w + (bipolar ? 4 : 0)))
+                .offset(x: start)
+                .frame(width: w, alignment: .leading)
+            let shape = RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(Theme.well)
-                if bipolar {
-                    let a = min(frac, zeroFrac), b = max(frac, zeroFrac)
-                    Rectangle()
-                        .fill(color.opacity(0.32))
-                        .frame(width: max(2, (b - a) * w))
-                        .offset(x: a * w)
-                } else {
-                    Rectangle()
-                        .fill(color.opacity(0.32))
-                        .frame(width: frac * w)
-                }
-                Rectangle().fill(color).frame(width: 2).offset(x: min(max(frac * w - 1, 0), w - 2))
-                HStack(spacing: 0) {
-                    Text(label)
-                        .font(Theme.ui(11, .semibold))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                    Spacer(minLength: label.isEmpty ? 0 : 4)
-                    Text(format(value))
-                        .font(Theme.mono(10.5))
-                        .foregroundStyle(Theme.text)
-                        .fixedSize()
-                }
-                .padding(.horizontal, 8)
-                .allowsHitTesting(false)
+                Theme.well
+                caption(Theme.text)
+                // The filled part is a solid block, with the text over it switched to dark.
+                fill.foregroundStyle(color)
+                caption(Theme.onAccent).mask(alignment: .leading) { fill }
             }
-            .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).strokeBorder(Theme.stroke))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Theme.stroke))
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -205,6 +324,29 @@ struct BarSlider: View {
         }
         .frame(height: height)
         .help(defaultValue != nil ? "\(label) — double-click to reset" : label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(format(value))
+        .accessibilityAdjustableAction { dir in
+            let step = (range.upperBound - range.lowerBound) / 20
+            value = min(max(value + (dir == .increment ? step : -step), range.lowerBound), range.upperBound)
+        }
+    }
+
+    private func caption(_ color: Color) -> some View {
+        HStack(spacing: 0) {
+            Text(label)
+                .font(Theme.label)
+                .lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: label.isEmpty ? 0 : 4)
+            Text(format(value))
+                .font(Theme.label)
+                .fixedSize()
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 8)
+        .frame(maxHeight: .infinity)
+        .allowsHitTesting(false)
     }
 }
 
@@ -239,42 +381,50 @@ extension BarSlider {
 
 // MARK: - Hue bar
 
+/// A solid block of the chosen colour carrying the label, then the spectrum to pick from.
 struct HueBar: View {
     let label: String
     @Binding var hue: Float
     /// The clip's saturation (0 = monochrome), so the swatch shows what the generator will really output.
     var saturation: Float = 1
 
-    private var swatch: Color { Theme.hue(hue, s: 0.85 * Double(max(0, min(1, saturation)))) }
+    var body: some View {
+        let s = 0.85 * Double(max(0, min(1, saturation)))
+        HStack(spacing: 6) {
+            Text(label)
+                .font(Theme.label)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(Theme.onHue(hue, s: s))
+                .padding(.horizontal, 6)
+                .frame(width: 74, height: 24)
+                .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(Theme.hue(hue, s: s)))
+            HueTrack(hue: $hue)
+        }
+        .frame(height: 24)
+    }
+}
+
+/// The spectrum with a grab handle.
+struct HueTrack: View {
+    @Binding var hue: Float
 
     var body: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(swatch)
-                .frame(width: 18, height: 18)
-                .overlay(Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1))
-            GeometryReader { geo in
-                let w = max(geo.size.width, 1)
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.hueGradient).opacity(0.9)
-                    RoundedRectangle(cornerRadius: Theme.smallCorner)
-                        .strokeBorder(.white, lineWidth: 2)
-                        .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(swatch))
-                        .frame(width: 10)
-                        .offset(x: min(max(CGFloat(hue) * w - 5, 0), w - 10))
-                        .shadow(color: .black.opacity(0.6), radius: 2)
-                    Text(label)
-                        .font(Theme.ui(10.5, .bold))
-                        .foregroundStyle(.black.opacity(0.7))
-                        .padding(.leading, 8)
-                        .allowsHitTesting(false)
-                }
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { g in
-                    hue = Float(min(max(g.location.x / w, 0), 1))
-                })
+        GeometryReader { geo in
+            let w = max(geo.size.width, 1)
+            let handle = RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous)
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(Theme.hueGradient)
+                handle.fill(Theme.hue(hue))
+                    .overlay(handle.strokeBorder(Theme.text, lineWidth: 2.5))
+                    .background(handle.inset(by: -1.5).fill(Theme.onAccent))
+                    .frame(width: 12)
+                    .padding(.vertical, 1.5)
+                    .offset(x: min(max(CGFloat(hue) * w - 6, 1.5), w - 13.5))
             }
-            .frame(height: 22)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                hue = Float(min(max(g.location.x / w, 0), 1))
+            })
         }
     }
 }
@@ -286,6 +436,8 @@ struct PillPicker<T: Hashable>: View {
     @Binding var selection: T
     var color: Color = Theme.accent
     var height: CGFloat = 24
+    /// The option that means "nothing": selected, it is a neutral block, so colour always means something is on.
+    var off: T? = nil
 
     var body: some View {
         HStack(spacing: 2) {
@@ -293,18 +445,20 @@ struct PillPicker<T: Hashable>: View {
                 let on = opt.0 == selection
                 Button { selection = opt.0 } label: {
                     Text(opt.1)
-                        .font(Theme.ui(11, on ? .bold : .medium).monospacedDigit())
+                        .font(Theme.ui(12, on ? .semibold : .medium))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.75)
+                        .padding(.horizontal, 2)
                         .frame(maxWidth: .infinity, minHeight: height)
-                        .foregroundStyle(on ? Theme.onAccent : Theme.textDim)
+                        .foregroundStyle(on ? Theme.onAccent : Theme.textBody)
                         .background(
-                            RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
-                                .fill(on ? color : Color.white.opacity(0.04))
+                            RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous)
+                                .fill(on ? (opt.0 == off ? Theme.soft : color) : .clear)
                         )
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .padding(2)
@@ -320,50 +474,60 @@ struct LabeledPills<T: Hashable>: View {
     @Binding var selection: T
     var color: Color = Theme.accent
     var labelWidth: CGFloat = 78
+    var off: T? = nil
 
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(Theme.ui(11, .semibold))
+                .font(Theme.label)
                 .foregroundStyle(Theme.textDim)
                 .frame(width: labelWidth, alignment: .leading)
-            PillPicker(options: options, selection: $selection, color: color)
+            PillPicker(options: options, selection: $selection, color: color, off: off)
         }
     }
 }
 
 // MARK: - Buttons
 
+/// Gray at rest; a solid block of `color` with dark text when `isOn`. For a main action pass `isOn: true`.
 struct ChipButtonStyle: ButtonStyle {
     var color: Color = Theme.accent
     var isOn: Bool = false
     var minWidth: CGFloat = 0
     var height: CGFloat = 26
-    var fontSize: CGFloat = 11.5
+    var fontSize: CGFloat = 12
     /// Stretch to the proposed width (otherwise hug the title).
     var fill: Bool = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.ui(fontSize, .bold))
-            .lineLimit(1)
-            .minimumScaleFactor(fill ? 0.75 : 1)
-            .fixedSize(horizontal: !fill, vertical: false)
-            .frame(maxWidth: fill ? .infinity : nil)
-            .foregroundStyle(isOn ? Theme.onAccent : Theme.text)
-            .padding(.horizontal, 9)
-            .frame(minWidth: minWidth, minHeight: height)
-            .background(
-                RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
-                    .fill(isOn ? color : Theme.panelRaised)
-                    .brightness(configuration.isPressed ? 0.15 : 0)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
-                    .strokeBorder(isOn ? color.opacity(0.9) : Theme.strokeStrong.opacity(0.6))
-            )
-            .contentShape(Rectangle())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+    func makeBody(configuration: Configuration) -> some View { Chip(style: self, configuration: configuration) }
+
+    private struct Chip: View {
+        let style: ChipButtonStyle
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var enabled
+        @State private var hover = false
+
+        var body: some View {
+            let on = style.isOn && enabled
+            configuration.label
+                .font(Theme.ui(style.fontSize, on ? .semibold : .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(style.fill ? 0.75 : 1)
+                .fixedSize(horizontal: !style.fill, vertical: false)
+                .frame(maxWidth: style.fill ? .infinity : nil)
+                .foregroundStyle(on ? Theme.onAccent : (enabled ? Theme.text : Theme.textDim))
+                .padding(.horizontal, 9)
+                .frame(minWidth: style.minWidth, minHeight: style.height)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
+                        .fill(on ? style.color : (hover && enabled ? Theme.controlHover : Theme.control))
+                        .opacity(on && hover ? 0.88 : 1)
+                        .brightness(configuration.isPressed ? 0.12 : 0)
+                )
+                .contentShape(Rectangle())
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .onHover { hover = $0 }
+        }
     }
 }
 
@@ -376,12 +540,41 @@ struct ChipToggle: View {
 
     var body: some View {
         Button { isOn.toggle() } label: {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 if let systemImage { Image(systemName: systemImage) }
                 Text(title)
             }
         }
         .buttonStyle(ChipButtonStyle(color: color, isOn: isOn, minWidth: minWidth))
+        .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
+    }
+}
+
+/// A setting on its own row: the sentence on the left, a solid "On" block (or a gray "Off") on the right.
+struct SwitchRow: View {
+    let title: String
+    @Binding var isOn: Bool
+    var color: Color = Theme.accent
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            HStack(spacing: 10) {
+                Text(title)
+                    .font(Theme.label)
+                    .foregroundStyle(Theme.text)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Text(isOn ? "On" : "Off")
+                    .font(Theme.ui(12, isOn ? .semibold : .medium))
+                    .foregroundStyle(isOn ? Theme.onAccent : Theme.textBody)
+                    .frame(width: 42, height: 24)
+                    .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(isOn ? color : Theme.control))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isToggle)
     }
 }
 
@@ -393,7 +586,7 @@ struct FieldRow<Field: View>: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(Theme.ui(11, .semibold))
+                .font(Theme.label)
                 .foregroundStyle(Theme.textDim)
                 .frame(width: labelWidth, alignment: .leading)
             field()
@@ -405,11 +598,11 @@ struct DarkFieldStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .textFieldStyle(.plain)
-            .font(Theme.ui(12, .medium).monospacedDigit())
-            .padding(.horizontal, 7)
-            .frame(height: 24)
-            .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.well))
-            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(Theme.strokeStrong.opacity(0.6)))
+            .font(Theme.label)
+            .padding(.horizontal, 8)
+            .frame(height: 26)
+            .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(Theme.well))
+            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).strokeBorder(Theme.strokeStrong))
     }
 }
 
@@ -430,19 +623,18 @@ struct DarkMenu<Content: View>: View {
         Menu {
             content()
         } label: {
-            HStack(spacing: 5) {
-                if let systemImage { Image(systemName: systemImage).foregroundStyle(Theme.accent) }
+            HStack(spacing: 6) {
+                if let systemImage { Image(systemName: systemImage).foregroundStyle(Theme.textBody) }
                 Text(title).lineLimit(1)
                 Spacer(minLength: 2)
-                Image(systemName: "chevron.up.chevron.down").font(Theme.ui(9, .bold)).foregroundStyle(Theme.textFaint)
+                Image(systemName: "chevron.up.chevron.down").font(Theme.ui(9, .semibold)).foregroundStyle(Theme.textDim)
             }
-            .font(Theme.ui(11.5, .semibold))
+            .font(Theme.label)
             .foregroundStyle(Theme.text)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 9)
             .frame(width: width, height: 26)
             .frame(maxWidth: flexible ? .infinity : nil)
-            .background(RoundedRectangle(cornerRadius: Theme.smallCorner).fill(Theme.panelRaised))
-            .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(Theme.strokeStrong.opacity(0.6)))
+            .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(Theme.control))
             .contentShape(Rectangle())
         }
         .menuStyle(.button)
@@ -545,13 +737,13 @@ struct KeyCapLabel: View {
     let title: String
     let key: String
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             Text(title)
             Text(key)
-                .font(Theme.mono(8.5, bold: true))
-                .padding(.horizontal, 3).padding(.vertical, 0.5)
-                .overlay(RoundedRectangle(cornerRadius: Theme.smallCorner).strokeBorder(lineWidth: 1).opacity(0.55))
-                .opacity(0.75)
+                .font(Theme.ui(10, .semibold))
+                .padding(.horizontal, 4)
+                .frame(minWidth: 16, minHeight: 15)
+                .background(RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous).fill(ForegroundStyle().opacity(0.16)))
         }
     }
 }

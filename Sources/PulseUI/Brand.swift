@@ -1,17 +1,17 @@
 import SwiftUI
 import AppKit
 
-// The LIMITLEZZ brand pieces: the ZZ mark, the outlined wordmark, the stripe motif and the grid stage.
+// The LIMITLEZZ brand pieces: the ZZ mark, the outlined wordmark, the title bar and the About window.
 // The mark and wordmark are LIMITLEZZ trademarks; they are not covered by the MIT licence (see README).
 
 enum Brand {
     static let tagline = "Club visuals locked to the beat."
 
     static let links: [(platform: String, handle: String, url: URL)] = [
-        ("TWITCH", "/its_limitlezz", URL(string: "https://www.twitch.tv/its_limitlezz")!),
-        ("KICK", "/itslimitlezz", URL(string: "https://kick.com/itslimitlezz")!),
-        ("IG", "@its_limitlezz", URL(string: "https://www.instagram.com/its_limitlezz")!),
-        ("YT", "@Its_limitlezz", URL(string: "https://www.youtube.com/@Its_limitlezz")!),
+        ("Twitch", "/its_limitlezz", URL(string: "https://www.twitch.tv/its_limitlezz")!),
+        ("Kick", "/itslimitlezz", URL(string: "https://kick.com/itslimitlezz")!),
+        ("Instagram", "@its_limitlezz", URL(string: "https://www.instagram.com/its_limitlezz")!),
+        ("YouTube", "@Its_limitlezz", URL(string: "https://www.youtube.com/@Its_limitlezz")!),
     ]
 
     static var version: String {
@@ -35,7 +35,8 @@ private struct ZZShape: Shape {
     }
 }
 
-/// The ZZ mark. The ring is the default; under 40 pt the solid disc takes over.
+/// The ZZ mark, from the brand's `limitlezz-mark-cyan` and `limitlezz-disc-cyan`. The ring is the default; under 40 pt
+/// the solid disc takes over. Never smaller than 24 pt, never magenta.
 struct BrandMark: View {
     let size: CGFloat
 
@@ -55,7 +56,7 @@ struct BrandMark: View {
 
 // MARK: - Wordmark
 
-/// LIMITLEZZ, outlined from Chakra Petch Bold: LIMIT in ink, LEZZ in cyan.
+/// The outlines of `limitlezz-wordmark-night`, moved to the origin: LIMIT in ink, LEZZ in cyan. Never typed text.
 struct BrandWordmark: View {
     let height: CGFloat
 
@@ -124,42 +125,11 @@ struct BrandLockup: View {
     }
 }
 
-// MARK: - Motifs
+// MARK: - Ground
 
-/// The stripe motif: wide cyan, thin ink, wide magenta, leaning 20°. Once per view, bleeding off the right edge.
-struct StripeBand: View {
-    /// Width of the cyan and magenta bars.
-    let bar: CGFloat
-
-    var body: some View {
-        Canvas { ctx, size in
-            let lean = size.height * tan(20 * .pi / 180)
-            var x: CGFloat = 0
-            for (w, color) in [(bar, Theme.accent), (bar / 6, Theme.text), (bar, Theme.hot)] {
-                var p = Path()
-                p.addLines([CGPoint(x: x, y: size.height), CGPoint(x: x + w, y: size.height),
-                            CGPoint(x: x + w + lean, y: 0), CGPoint(x: x + lean, y: 0)])
-                p.closeSubpath()
-                ctx.fill(p, with: .color(color))
-                x += w + bar * 0.23
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// Near-black ground with the faint 48 pt grid.
+/// The ground of the control window: plain void.
 struct GridStage: View {
-    var body: some View {
-        Canvas { ctx, size in
-            var p = Path()
-            for x in stride(from: CGFloat(48), to: size.width, by: 48) { p.addRect(CGRect(x: x, y: 0, width: 1, height: size.height)) }
-            for y in stride(from: CGFloat(48), to: size.height, by: 48) { p.addRect(CGRect(x: 0, y: y, width: size.width, height: 1)) }
-            ctx.fill(p, with: .color(Theme.gridLine))
-        }
-        .background(Theme.background)
-        .accessibilityHidden(true)
-    }
+    var body: some View { Theme.background.accessibilityHidden(true) }
 }
 
 // MARK: - Title bar
@@ -168,7 +138,7 @@ extension Brand {
     @MainActor private static var titleObservation: NSKeyValueObservation?
     private static let accessoryID = NSUserInterfaceItemIdentifier("limitlezz.titlebar")
 
-    /// Near-black title bar with the lockup and show name on the left and the stripe off the right edge.
+    /// Near-black title bar: the lockup and show name on the left, "Live" on the right while an output is fullscreen.
     @MainActor
     static func dressWindow(_ window: NSWindow?, model: AppModel) {
         guard let window, !window.titlebarAccessoryViewControllers.contains(where: { $0.identifier == accessoryID }) else { return }
@@ -186,7 +156,7 @@ extension Brand {
             }
         }
         add(TitleBarLockup(model: model).frame(width: 560, alignment: .leading), width: 560, side: .left, to: window)
-        add(StripeBand(bar: 20), width: 62, side: .right, to: window)
+        add(TitleBarLive(model: model), width: 72, side: .right, to: window)
     }
 
     @MainActor
@@ -212,21 +182,29 @@ private struct TitleBarLockup: View {
     let model: AppModel
 
     var body: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 7) {
-                BrandMark(size: 20)
-                BrandWordmark(height: 10)
+        HStack(spacing: 14) {
+            HStack(spacing: 8) {
+                BrandMark(size: 24)
+                BrandWordmark(height: 11)
             }
-            Rectangle().fill(Theme.strokeStrong).frame(width: 1, height: 14)
-            (Text("PULSEDECK").foregroundStyle(Theme.accent)
-                + Text(" // ").foregroundStyle(Theme.textFaint)
-                + Text(model.showTitle.uppercased()).foregroundStyle(Theme.textDim))
-                .font(Theme.mono(10))
-                .tracking(1.6)
+            (Text("PulseDeck").font(Theme.ui(12, .semibold)).foregroundStyle(Theme.text)
+                + Text("  " + model.showTitle).font(Theme.ui(12)).foregroundStyle(Theme.textDim))
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
         .padding(.leading, 8)
+    }
+}
+
+private struct TitleBarLive: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0)
+            if model.anyFullscreen { Badge(text: "Live", color: Theme.hot, dot: true) }
+        }
+        .padding(.trailing, 12)
     }
 }
 
@@ -235,42 +213,38 @@ private struct TitleBarLockup: View {
 struct AboutView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 18) {
-                BrandLockup(markSize: 44)
-                Text("PULSEDECK · V\(Brand.version)")
-                    .font(Theme.mono(10)).tracking(1.8)
-                    .foregroundStyle(Theme.text)
-                    .padding(.horizontal, 10).frame(height: 24)
-                    .overlay(Rectangle().strokeBorder(Theme.strokeStrong))
-            }
+            BrandLockup(markSize: 44)
             Spacer(minLength: 20)
-            Text("00 // CLUB VISUALS").font(Theme.mono(10)).tracking(2.4).foregroundStyle(Theme.accent)
+            Text("PulseDeck \(Brand.version)").font(Theme.ui(14, .medium)).foregroundStyle(Theme.hotText)
             VStack(alignment: .leading, spacing: -8) {
-                Text("YOUR MUSIC.")
-                Text("EVERY SCREEN.")
-                Text("LOCKED IN.").foregroundStyle(Theme.accent)
+                Text("Your music.")
+                Text("Every screen.")
+                Text("Locked in.").foregroundStyle(Theme.hot)
             }
-            .font(Theme.display(44))
+            .font(Theme.display(48))
+            .tracking(-1.2)
             .foregroundStyle(Theme.text)
-            .padding(.top, 4)
-            Spacer(minLength: 20)
-            Rectangle().fill(Theme.stroke).frame(width: 520, height: 1).padding(.bottom, 12)
-            HStack(spacing: 8) {
-                ForEach(Array(Brand.links.enumerated()), id: \.offset) { i, link in
-                    if i > 0 { Text("·").foregroundStyle(Theme.textDim) }
+            .padding(.top, 2)
+            HStack(spacing: 14) {
+                ForEach(Brand.links, id: \.platform) { link in
                     Link(destination: link.url) {
-                        Text(link.platform + " ").foregroundStyle(Theme.accent) + Text(link.handle).foregroundStyle(Theme.text)
+                        Text(link.platform + "  ").foregroundStyle(Theme.textDim) + Text(link.handle).foregroundStyle(Theme.text)
                     }
                     .buttonStyle(.plain)
                     .pointerStyleLink()
                 }
             }
-            .font(Theme.mono(10))
+            .font(Theme.ui(11, .medium))
+            .padding(.top, 22)
         }
         .padding(32)
         .frame(width: 700, height: 400, alignment: .topLeading)
-        .background(alignment: .trailing) { StripeBand(bar: 36).frame(width: 114) }
-        .background(GridStage())
+        .background(alignment: .leading) {
+            // The mark is the graphic: once, oversized, cropped off the right edge.
+            BrandMark(size: 580).offset(x: 494).accessibilityHidden(true)
+        }
+        .background(Theme.background)
+        .clipped()
         .preferredColorScheme(.dark)
     }
 

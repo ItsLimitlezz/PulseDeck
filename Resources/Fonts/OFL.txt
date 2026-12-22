@@ -1,8 +1,7 @@
-Chakra Petch — Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
-Space Grotesk — Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
-Space Mono — Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
+Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
 
-The files in this folder are Latin subsets converted to TrueType.
+The files in this folder are the Regular, Medium and SemiBold weights of Hanken Grotesk 3.013 (Latin),
+instanced from the variable font and converted to TrueType.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
