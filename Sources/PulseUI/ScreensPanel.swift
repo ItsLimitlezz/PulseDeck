@@ -183,6 +183,7 @@ private struct ScreenCard: View {
                     .font(Theme.caption).foregroundStyle(Theme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            MappingRow(model: model, screen: screen, labelWidth: 70)
             VStack(alignment: .leading, spacing: 8) {
             LabeledPills(label: "Fit", options: FitMode.allCases.map { ($0, $0.rawValue.capitalized) },
                          selection: model.screenBinding(id, \.fit, fallback: .cover), labelWidth: 70)

@@ -391,3 +391,100 @@ public struct MappingAlignment: Sendable, Equatable {
 
     public var isVisible: Bool { showsOutline || showsPattern || helper != .off }
 }
+
+extension MappingSurface {
+    /// The picture position of a handle, before the warp.
+    private func picturePoint(_ h: MappingHandle) -> CGPoint? {
+        switch h {
+        case .corner(let i): return PinQuad.full.indices.contains(i) ? PinQuad.full[i] : nil
+        case .mesh(let c, let r):
+            guard mesh.point(column: c, row: r) != nil else { return nil }
+            return CGPoint(x: Double(c) / Double(mesh.columns - 1), y: Double(r) / Double(mesh.rows - 1))
+        case .mask(let id, let i):
+            guard let m = masks.first(where: { $0.id == id }), m.points.indices.contains(i) else { return nil }
+            return m.points[i]
+        }
+    }
+
+    /// Where a handle is on the output (0...1); nil when it doesn't exist (any more).
+    public func position(of h: MappingHandle) -> CGPoint? {
+        if case .corner(let i) = h { return corners.indices.contains(i) ? corners[i] : nil }
+        return picturePoint(h).flatMap { SurfaceWarp(self)?.output($0) }
+    }
+
+    /// The points that can be moved: a mask's own, or the corners and then the grid.
+    public func handles(mask: UUID?) -> [MappingHandle] {
+        if let mask {
+            guard let m = masks.first(where: { $0.id == mask }) else { return [] }
+            return m.points.indices.map { .mask(mask, $0) }
+        }
+        var out: [MappingHandle] = (0..<4).map { .corner($0) }
+        for r in 0..<mesh.rows {
+            for c in 0..<mesh.columns where !mesh.isCorner(column: c, row: r) { out.append(.mesh(column: c, row: r)) }
+        }
+        return out
+    }
+
+    /// Moves a handle to `p` on the output, as far as the shape allows.
+    public mutating func move(_ h: MappingHandle, to p: CGPoint) {
+        switch h {
+        case .corner(let i): corners = PinQuad.moved(corners, corner: i, to: p)
+        case .mesh(let c, let r):
+            guard let q = SurfaceWarp(self)?.unpinned(p) else { return }
+            mesh.setPoint(column: c, row: r, to: q)
+        case .mask(let id, let i):
+            guard let m = masks.firstIndex(where: { $0.id == id }), masks[m].points.indices.contains(i),
+                  let q = SurfaceWarp(self)?.picture(at: p).flatMap({ PinQuad.clamped($0, to: MappingMask.pointRange) }) else { return }
+            masks[m].points[i] = q
+        }
+    }
+
+    /// Moves the whole surface, or one mask on it, by a distance on the output.
+    public mutating func translate(mask: UUID?, dx: Double, dy: Double) {
+        guard let mask else {
+            corners = PinQuad.translated(corners, dx: dx, dy: dy)
+            return
+        }
+        guard dx.isFinite, dy.isFinite, let i = masks.firstIndex(where: { $0.id == mask }), !masks[i].points.isEmpty, let warp = SurfaceWarp(self) else { return }
+        let xs = masks[i].points.map { Double($0.x) }, ys = masks[i].points.map { Double($0.y) }
+        // Measured in the middle of the shape, where perspective distorts the step least.
+        let c = CGPoint(x: min(max((xs.min()! + xs.max()!) / 2, 0), 1), y: min(max((ys.min()! + ys.max()!) / 2, 0), 1))
+        guard let from = warp.output(c), let to = warp.picture(at: CGPoint(x: Double(from.x) + dx, y: Double(from.y) + dy)) else { return }
+        let r = MappingMask.pointRange
+        let mx = min(max(Double(to.x - c.x), r.lowerBound - xs.min()!), r.upperBound - xs.max()!)
+        let my = min(max(Double(to.y - c.y), r.lowerBound - ys.min()!), r.upperBound - ys.max()!)
+        masks[i].points = masks[i].points.map { CGPoint(x: Double($0.x) + mx, y: Double($0.y) + my) }
+    }
+
+    /// The outline on the output, for drawing and hit tests: `n` pieces per side (1 when flat).
+    public func outline(pieces n: Int = 24) -> [CGPoint] {
+        guard let warp = SurfaceWarp(self) else { return [] }
+        let k = mesh.isFlat ? 1 : max(1, n)
+        var path: [CGPoint] = []
+        for (from, to) in [(0, 1), (1, 2), (2, 3), (3, 0)] {
+            let a = PinQuad.full[from], b = PinQuad.full[to]
+            for i in 0..<k {
+                let t = CGFloat(i) / CGFloat(k)
+                path.append(CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+            }
+        }
+        return path.compactMap(warp.output)
+    }
+
+    /// Adds a mask point where `p` (on the output) is nearest to the outline. Returns its handle.
+    public mutating func insertMaskPoint(mask id: UUID, near p: CGPoint) -> MappingHandle? {
+        guard let m = masks.firstIndex(where: { $0.id == id }), (2..<MappingMask.maxPoints).contains(masks[m].points.count),
+              let q = SurfaceWarp(self)?.picture(at: p) else { return nil }
+        let pts = masks[m].points
+        var best = (distance: Double.infinity, index: 0, point: CGPoint.zero)
+        for i in pts.indices {
+            let a = pts[i], b = pts[(i + 1) % pts.count]
+            let ex = Double(b.x - a.x), ey = Double(b.y - a.y), wx = Double(q.x - a.x), wy = Double(q.y - a.y)
+            let t = min(max((wx * ex + wy * ey) / max(ex * ex + ey * ey, 1e-12), 0), 1)
+            let d = hypot(wx - ex * t, wy - ey * t)
+            if d < best.distance { best = (d, i + 1, CGPoint(x: Double(a.x) + ex * t, y: Double(a.y) + ey * t)) }
+        }
+        masks[m].points.insert(best.point, at: best.index)
+        return .mask(id, best.index)
+    }
+}

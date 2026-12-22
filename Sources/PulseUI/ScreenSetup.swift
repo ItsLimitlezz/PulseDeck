@@ -24,8 +24,9 @@ extension AppModel {
     /// 1-based number of an output, the one its test pattern shows.
     public func screenNumber(_ id: UUID) -> Int? { show.screens.firstIndex { $0.id == id }.map { $0 + 1 } }
 
-    /// A new or opened show starts without pattern, notice or undo.
+    /// A new or opened show starts without pattern, mapping editor, notice or undo.
     func resetScreenSetup() {
+        closeMappingEditor()
         testPattern.setAll(false)
         stageNotice = nil
         stageUndo = nil

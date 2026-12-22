@@ -134,6 +134,25 @@ final class RenderHarness: XCTestCase {
         try await shoot(model, "16-stage-notice-identify", [Self.wide])
         model.setIdentifyAll(false)
         model.stageEditorOpen = false
+
+        // Projection mapping: empty, then a pinned and bent surface with a mask and an edge blend.
+        model.openMappingEditor(screenID: first)
+        try await shoot(model, "23-mapping-empty", [Self.laptop])
+        model.addMappingSurface()
+        model.editSurface { s in
+            s.name = "Column"
+            s.corners = [CGPoint(x: 0.12, y: 0.1), CGPoint(x: 0.6, y: 0.2), CGPoint(x: 0.62, y: 0.8), CGPoint(x: 0.08, y: 0.9)]
+            s.mesh = WarpMesh(columns: 4, rows: 3)
+            for c in 1...2 { s.mesh.setPoint(column: c, row: 0, to: CGPoint(x: Double(c) / 3, y: 0.12)) }
+            s.blend.right = 0.15
+        }
+        model.addMappingSurface()
+        model.addMappingMask(ellipse: true)
+        try await shoot(model, "24-mapping-mask", [Self.wide, Self.small])
+        model.selectMapping(surface: model.show.screens[0].projection?.surfaces.first?.id, handle: .mesh(column: 1, row: 0))
+        model.mappingEditor?.showsOutline = true
+        try await shoot(model, "25-mapping-point", [Self.wide, Self.small])
+        model.closeMappingEditor()
         model.show.screens[0].fullscreen = false
 
         // Whole panels, longer than the window shows, at the width of the narrow right column.

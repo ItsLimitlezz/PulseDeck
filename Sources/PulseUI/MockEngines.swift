@@ -182,6 +182,9 @@ public final class MockRenderEngine: RenderEngineProtocol {
     public private(set) var testPattern = TestPatternState()
     public func setTestPattern(_ state: TestPatternState) { testPattern = state }
 
+    public private(set) var alignment: MappingAlignment?
+    public func setMappingAlignment(_ state: MappingAlignment?) { alignment = state }
+
     public func snapshot(screenID: UUID) -> CGImage? { nil }
 
     /// Simulates an event coming from an output window.

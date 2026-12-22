@@ -67,6 +67,7 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
                 testPattern.keep(show.screens.map(\.id))
             }
             if show.screens != oldValue.screens || show.stage != oldValue.stage { stageUndo = nil }
+            if show.screens != oldValue.screens { reconcileMappingEditor() }
             if show.visibleBank != oldValue.visibleBank || show.layers.count != oldValue.layers.count { reconcileSelection() }
             if show.autopilot != oldValue.autopilot { autoVJSettingsChanged(from: oldValue.autopilot) }
             refreshPlayState()
@@ -108,8 +109,10 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
                 previewBeforeStageEditor = previewScreenID
                 previewScreenID = Self.stagePreviewID
                 if selectedStageScreenID == nil { selectedStageScreenID = show.screens.first { $0.stageRegion != nil }?.id }
-            } else if previewScreenID == Self.stagePreviewID, let prev = previewBeforeStageEditor {
-                previewScreenID = prev
+            } else {
+                stageOpenBeforeMapping = false
+                closeMappingEditor()
+                if previewScreenID == Self.stagePreviewID, let prev = previewBeforeStageEditor { previewScreenID = prev }
             }
         }
     }
@@ -125,6 +128,12 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
     public internal(set) var testPattern = TestPatternState() {
         didSet { if testPattern != oldValue { render.setTestPattern(testPattern) } }
     }
+    /// The projection mapping editor and its alignment aids (see MappingEditor.swift), nil = closed.
+    public internal(set) var mappingEditor: MappingAlignment? {
+        didSet { if mappingEditor != oldValue { render.setMappingAlignment(mappingEditor) } }
+    }
+    var mappingHistory = MappingHistory()
+    @ObservationIgnored var stageOpenBeforeMapping = false
     /// Saved venue layouts, sorted by name.
     public internal(set) var venueLayouts: [VenueLayout] = []
     /// The layout last applied or saved in this session.
@@ -960,7 +969,8 @@ public enum RightPanelTab: String, CaseIterable, Sendable, Identifiable {
             exitAllFullscreen()
             return true
         }
-        if stageEditorOpen, let id = selectedStageScreenID,
+        if handleMappingKey(event) { return true }
+        if stageEditorOpen, mappingEditor == nil, let id = selectedStageScreenID,
            event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
            let dir = StageNudge(keyCode: event.keyCode) {
             nudgeStageRegion(screenID: id, dx: dir.dx, dy: dir.dy, large: event.modifierFlags.contains(.shift))
