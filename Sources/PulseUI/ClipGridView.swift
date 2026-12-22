@@ -136,7 +136,9 @@ private struct ColumnHeader: View {
         } label: {
             VStack(spacing: 0) {
                 HStack(spacing: 4) {
-                    Image(systemName: "play.fill").font(Theme.ui(8, .semibold))
+                    if !pool.isEditing {   // a click picks the column instead of playing it
+                        Image(systemName: "play.fill").font(Theme.ui(8, .semibold))
+                    }
                     Text("\(number)").font(Theme.ui(13, .semibold))
                     if hasScene && lookName == nil {
                         Image(systemName: "wand.and.stars").font(Theme.ui(9, .semibold))
@@ -161,7 +163,7 @@ private struct ColumnHeader: View {
         }
         .buttonStyle(.plain)
         .opacity(pool.isExcludedWhileEditing ? 0.35 : 1)
-        .overlay(alignment: .topLeading) { PoolBadge(mark: pool).offset(x: -3, y: -4) }
+        .overlay(alignment: .topLeading) { PoolBadge(mark: pool, compact: true).offset(x: -3, y: -4) }
         .overlay(alignment: .topTrailing) {
             if hover && hasScene && !pool.isEditing {
                 Button { model.clearColumnScene(column) } label: {
@@ -329,7 +331,7 @@ struct CellView: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
         .overlay { border }
         .overlay {
-            if isPlaying { MeterView<PulseBorderNSView>(frames: model.audio.frames).allowsHitTesting(false) }
+            if isPlaying { MeterView<PulseBorderNSView>(frames: model.audio.frames).padding(isSelected ? 2 : 0).allowsHitTesting(false) }
         }
         .brightness(hover && clip != nil ? 0.06 : 0)
         .contentShape(Rectangle())
@@ -368,22 +370,22 @@ struct CellView: View {
         return thumb?.path == ref.path ? thumb?.image : ThumbnailCache.shared.cached(ref)
     }
 
-    /// Magenta frame: playing. Cyan frame: selected (inside the magenta one when both).
+    /// Magenta frame: playing. Cyan frame: selected (around the magenta one when both).
     @ViewBuilder private var border: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous)
         if dropTargeted {
             shape.strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
         } else if isPlaying {
-            shape.strokeBorder(Theme.playing, lineWidth: 2.5)
+            shape.inset(by: isSelected ? 2 : 0).strokeBorder(Theme.playing, lineWidth: 2.5)
         } else if isTriggerOrigin && clip != nil {
-            shape.strokeBorder(Theme.playing, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+            shape.inset(by: isSelected ? 2 : 0).strokeBorder(Theme.playing, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         } else if isSelected {
             shape.strokeBorder(Theme.accent, lineWidth: 2)
         } else if clip == nil {
             shape.strokeBorder(Theme.stroke)
         }
         if isSelected && (isPlaying || isTriggerOrigin) {
-            shape.inset(by: 4.5).strokeBorder(Theme.accent, lineWidth: 2)
+            shape.strokeBorder(Theme.accent, lineWidth: 2)
         }
     }
 
@@ -421,7 +423,7 @@ struct CellView: View {
                 .foregroundStyle(isPlaying ? Theme.onAccent : Theme.text)
                 .padding(.horizontal, small ? 5 : 7)
                 .padding(.top, 2)
-                .padding(.bottom, isPlaying ? 4 : 3)   // clears the frame
+                .padding(.bottom, isPlaying ? (isSelected ? 6 : 4) : 3)   // clears the frame
                 .background(isPlaying ? Theme.playing : Theme.background.opacity(0.75))
             }
         }
@@ -647,15 +649,17 @@ enum PoolMark: Equatable {
 
 struct PoolBadge: View {
     let mark: PoolMark
+    /// Just the tick, where the word would cover something.
+    var compact = false
     var body: some View {
         switch mark {
         case .editing(true):
             HStack(spacing: 3) {
                 Image(systemName: "checkmark").font(Theme.ui(8, .semibold))
-                Text("Auto").font(Theme.ui(10, .semibold))
+                if !compact { Text("Auto").font(Theme.ui(10, .semibold)) }
             }
             .foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, 5)
+            .padding(.horizontal, compact ? 3 : 5)
             .frame(height: 15)
             .background(RoundedRectangle(cornerRadius: Theme.innerCorner, style: .continuous).fill(Theme.accent))
             .allowsHitTesting(false)

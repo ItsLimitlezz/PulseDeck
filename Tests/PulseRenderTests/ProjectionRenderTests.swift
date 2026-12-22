@@ -490,6 +490,7 @@ final class ProjectionRenderTests: XCTestCase {
         curved.corners = [CGPoint(x: 0.12, y: 0.1), CGPoint(x: 0.85, y: 0.2), CGPoint(x: 0.9, y: 0.85), CGPoint(x: 0.08, y: 0.9)]
         curved.mesh = bent
         var s = show([screen(1920, 1080, [curved])])
+        s.dynamics.enabled = false                      // no music in this test: don't fade to black
         var a = MappingAlignment(screen: s.screens[0].id, surface: curved.id)
         a.showsPattern = true
         core.state.setAlignment(a)

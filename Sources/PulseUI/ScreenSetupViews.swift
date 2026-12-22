@@ -135,7 +135,7 @@ struct RealWorldPanel: View {
                     TextField("Gap", value: Binding<Double>(
                         get: { model.show.stage.gapMM },
                         set: { model.show.stage.gapMM = Self.clamped($0) }), format: Self.format).darkField()
-                    Text("mm between all screens").font(Theme.caption).foregroundStyle(Theme.textDim).lineLimit(1)
+                    Text("mm between screens").font(Theme.caption).foregroundStyle(Theme.textDim).lineLimit(1)
                 }
                 if pairs.count > 1 || !model.show.stage.gaps.isEmpty {
                     ForEach(pairs, id: \.self) { pair in pairRow(pair.a, pair.b) }

@@ -122,27 +122,9 @@ private struct ClipEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                ClipThumbnail(clip: clip)
-                    .frame(width: 88, height: 50)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField("Name", text: model.clipBinding(ref, \.name, fallback: ""))
-                        .darkField()
-                    Text(kindLabel)
-                        .font(Theme.ui(11, .medium))
-                        .foregroundStyle(Theme.textDim)
-                        .lineLimit(1).truncationMode(.middle)
-                }
-                Button { model.triggerCell(layer: ref.layer, column: ref.column) } label: {
-                    Label("Trigger", systemImage: "play.fill")
-                }
-                .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, height: 26))
-                Button { model.setCell(layer: ref.layer, column: ref.column, clip: nil) } label: {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(ChipButtonStyle(height: 26))
-                .help("Remove this clip from the cell (Delete key)")
+            ViewThatFits(in: .horizontal) {
+                titleRow(compact: false)
+                titleRow(compact: true)
             }
 
             switch clip.content {
@@ -167,6 +149,34 @@ private struct ClipEditor: View {
             case .generator(let g):
                 generatorControls(g)
             }
+        }
+    }
+
+    /// Picture, name and buttons; a narrow window drops the word on the button so the name stays readable.
+    private func titleRow(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            ClipThumbnail(clip: clip)
+                .frame(width: compact ? 64 : 88, height: compact ? 36 : 50)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("Name", text: model.clipBinding(ref, \.name, fallback: ""))
+                    .darkField()
+                Text(kindLabel)
+                    .font(Theme.ui(11, .medium))
+                    .foregroundStyle(Theme.textDim)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            .frame(minWidth: 130, idealWidth: 130, maxWidth: .infinity, alignment: .leading)
+            Button { model.triggerCell(layer: ref.layer, column: ref.column) } label: {
+                if compact { Image(systemName: "play.fill") } else { Label("Trigger", systemImage: "play.fill") }
+            }
+            .buttonStyle(ChipButtonStyle(color: Theme.accent, isOn: true, height: 26))
+            .help("Trigger this clip").accessibilityLabel("Trigger")
+            Button { model.setCell(layer: ref.layer, column: ref.column, clip: nil) } label: {
+                Image(systemName: "trash")
+            }
+            .buttonStyle(ChipButtonStyle(height: 26))
+            .help("Remove this clip from the cell (Delete key)")
         }
     }
 

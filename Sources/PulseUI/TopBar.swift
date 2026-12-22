@@ -394,7 +394,7 @@ private struct AutoVJBlock: View {
     }
 
     private var countdown: String {
-        guard model.show.autopilot.enabled else { return "Off. Set up" }
+        guard model.show.autopilot.enabled else { return "Set up" }
         guard let n = model.autoVJBarsToNextChange else { return "On" }
         return n <= 1 ? "Changes next bar" : "Change in \(n) bars"
     }

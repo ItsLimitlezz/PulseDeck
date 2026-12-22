@@ -518,12 +518,12 @@ private struct StageSidebar: View {
                             .frame(width: 24, height: 24)
                             .background(RoundedRectangle(cornerRadius: Theme.smallCorner, style: .continuous).fill(StagePalette.color(i)))
                         VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: s.name).font(Theme.ui(12, .semibold)).foregroundStyle(s.enabled ? Theme.text : Theme.textDim).lineLimit(1)
                             HStack(spacing: 6) {
-                                Text(verbatim: s.name).font(Theme.ui(12, .semibold)).foregroundStyle(s.enabled ? Theme.text : Theme.textDim).lineLimit(1)
+                                Text(verbatim: "\(s.width)×\(s.height)\(s.enabled ? "" : ", output off")")
+                                    .font(Theme.ui(11, .medium)).foregroundStyle(Theme.textDim).lineLimit(1)
                                 if s.isLive { Badge(text: "Live", color: Theme.hot, dot: true) }
                             }
-                            Text(verbatim: "\(s.width)×\(s.height)\(s.enabled ? "" : ", output off")")
-                                .font(Theme.ui(11, .medium)).foregroundStyle(Theme.textDim)
                         }
                         Spacer()
                         IdentifyButton(model: model, screenID: s.id)
